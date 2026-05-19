@@ -1,9 +1,22 @@
 {
   "name": "rh",
-  "version": "0.1.0",
-  "description": "RH automatizado pro Claude Code. /rh:contratar [cargo] pesquisa o mercado real do cargo, gera scorecard estruturado validado pelo fundador, e cria o agente em .claude/agents/ do projeto. Ataca descriptions vagas (Erro 1 do B6 da Fase 5 da imersão Operação AutonomIA) e skills não herdadas (Sintoma 8) através de scorecard formato 'use quando / não use quando / entra com / sai com' + frontmatter completo com skills sugeridas.",
+  "version": "0.2.0",
+  "description": "RH automatizado pro Claude Code. /rh:contratar [cargo] pesquisa o mercado real do cargo, gera scorecard estruturado validado pelo fundador, e cria o agente em .claude/agents/ do projeto. A partir da v0.2.0, state machine em disco + hook PreToolUse + verifier externo impedem mecanicamente que o LLM pule etapas — falha do v0.1.0 documentada no CHANGELOG.",
   "author": {
     "name": "Thales Laray"
   },
-  "license": "MIT"
+  "license": "MIT",
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 ${CLAUDE_PLUGIN_ROOT}/hooks/block-premature-agent-write.py"
+          }
+        ]
+      }
+    ]
+  }
 }

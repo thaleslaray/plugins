@@ -1,0 +1,43 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "research.json — output do Stage 3 (/pesquisa)",
+  "description": "Resultado da pesquisa de mercado. Gerado pelo wrapper scripts/run-pesquisa.sh. Validado pelo verifier externo antes do Stage 4 poder rodar.",
+  "type": "object",
+  "required": ["cargo", "date", "core_responsibilities", "entregaveis_tipicos", "frameworks", "anti_patterns", "input_tipico", "ferramentas", "fontes"],
+  "properties": {
+    "cargo": {"type": "string", "minLength": 1},
+    "date": {"type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$"},
+    "core_responsibilities": {"type": "array", "items": {"type": "string", "minLength": 10}, "minItems": 5},
+    "entregaveis_tipicos": {"type": "array", "items": {"type": "string", "minLength": 10}, "minItems": 3},
+    "frameworks": {"type": "array", "items": {"type": "string", "minLength": 10}, "minItems": 3},
+    "anti_patterns": {"type": "array", "items": {"type": "string", "minLength": 10}, "minItems": 3},
+    "input_tipico": {"type": "array", "items": {"type": "string", "minLength": 10}, "minItems": 2},
+    "ferramentas": {"type": "array", "items": {"type": "string"}, "minItems": 1},
+    "fontes": {
+      "type": "array",
+      "minItems": 2,
+      "items": {
+        "type": "object",
+        "required": ["url", "tier", "domain", "evidence"],
+        "properties": {
+          "url": {"type": "string", "format": "uri"},
+          "domain": {"type": "string"},
+          "tier": {"enum": ["A", "B", "C", "D"]},
+          "craap": {
+            "type": "object",
+            "required": ["c", "r", "a1", "a2", "p", "evidence"],
+            "properties": {
+              "c": {"type": "integer", "minimum": 0, "maximum": 20},
+              "r": {"type": "integer", "minimum": 0, "maximum": 20},
+              "a1": {"type": "integer", "minimum": 0, "maximum": 20},
+              "a2": {"type": "integer", "minimum": 0, "maximum": 20},
+              "p": {"type": "integer", "minimum": 0, "maximum": 20},
+              "evidence": {"type": "string", "minLength": 20}
+            }
+          },
+          "evidence": {"type": "string", "minLength": 20}
+        }
+      }
+    }
+  }
+}

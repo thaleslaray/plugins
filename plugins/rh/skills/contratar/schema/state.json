@@ -1,0 +1,52 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "rh-state.json — state machine de /rh:contratar",
+  "description": "Estado em disco. Atualizado a cada stage. PreToolUse hook lê este arquivo para decidir se Write em .claude/agents/*.md pode prosseguir.",
+  "type": "object",
+  "required": ["version", "slug", "started_at", "current_stage", "stages"],
+  "properties": {
+    "version": {"const": "0.2.0"},
+    "slug": {"type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"},
+    "started_at": {"type": "string", "format": "date-time"},
+    "current_stage": {"type": "integer", "minimum": 1, "maximum": 6},
+    "stages": {
+      "type": "object",
+      "properties": {
+        "1": {"$ref": "#/$defs/stage"},
+        "2": {
+          "allOf": [
+            {"$ref": "#/$defs/stage"},
+            {"properties": {"briefing": {"type": "object", "required": ["contexto_operacional", "tipo_output", "referencia", "options_signature"], "properties": {"contexto_operacional": {"type": "string"}, "tipo_output": {"type": "string"}, "referencia": {"type": "string"}, "options_signature": {"const": "LITERAL_v1"}}}}}
+          ]
+        },
+        "3": {
+          "allOf": [
+            {"$ref": "#/$defs/stage"},
+            {"properties": {"research_path": {"type": "string"}, "verifier_verdict": {"enum": ["pass", "fail", "skipped"]}, "verifier_report_path": {"type": "string"}, "fontes_independentes_count": {"type": "integer", "minimum": 0}}}
+          ]
+        },
+        "4": {
+          "allOf": [
+            {"$ref": "#/$defs/stage"},
+            {"properties": {"scorecard_hash": {"type": "string", "pattern": "^sha256:[a-f0-9]{64}$"}, "approved_at": {"type": "string"}}}
+          ]
+        },
+        "5": {"$ref": "#/$defs/stage"},
+        "6": {"$ref": "#/$defs/stage"}
+      }
+    }
+  },
+  "$defs": {
+    "stage": {
+      "type": "object",
+      "required": ["status"],
+      "properties": {
+        "status": {"enum": ["pending", "in_progress", "complete", "aborted"]},
+        "started_at": {"type": "string"},
+        "completed_at": {"type": "string"},
+        "aborted_at": {"type": "string"},
+        "abort_reason": {"type": "string"}
+      }
+    }
+  }
+}

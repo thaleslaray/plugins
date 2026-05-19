@@ -2,86 +2,11 @@
 
 Documento de referência lido pela SKILL.md no Stage 3 (pesquisa de mercado).
 
-## 1. Briefing prévio — 3 AskUserQuestion obrigatórias
+> **v0.2.0** — As seções "Briefing prévio" (§1) e "Cargo não-canônico" (§2) foram **inlined** no `SKILL.md` em blocos `<LITERAL_DO_NOT_ADAPT>`. Esse arquivo agora carrega apenas o template da query e a checklist de validação — partes longas que poluem o SKILL.md mas são lidas só uma vez no Stage 3.
 
-Antes de chamar `/pesquisa -f`, coletar:
+## 1. Query template — bilingue, 6 campos
 
-### Pergunta 1 — Contexto operacional
-
-```yaml
-question: "Em que contexto esse {cargo} vai operar?"
-header: "Contexto"
-options:
-  - label: "Infoproduto / curso / mentoria"
-    description: "Negócio digital de educação/conteúdo pago. Hotmart, Kiwify, lançamentos."
-  - label: "Ecommerce / produto físico"
-    description: "Loja online, marketplace, Shopify, dropshipping."
-  - label: "Serviço B2B / agência / consultoria"
-    description: "Vende serviço pra outra empresa. Ticket alto, ciclo longo."
-  - label: "Serviço B2C local"
-    description: "Advocacia, contabilidade, saúde, fitness — pessoa atendendo pessoa."
-```
-
-(Se nenhuma encaixar, aluno pode marcar "Outro" e descrever.)
-
-### Pergunta 2 — Tipo de output esperado
-
-```yaml
-question: "Que tipo de output você espera que esse agente produza?"
-header: "Output"
-options:
-  - label: "Texto longo (página, parecer, plano)"
-    description: "Documento completo, 500-3000 palavras, estruturado em seções."
-  - label: "Lista de itens / bullets"
-    description: "Recomendações, anti-patterns, lista de tarefas — formato escaneável."
-  - label: "Dados estruturados (JSON/YAML/tabela)"
-    description: "Output programático, pra ser consumido por outro agente ou script."
-  - label: "Análise / diagnóstico"
-    description: "Avaliação qualitativa com prós, contras, recomendação."
-```
-
-### Pergunta 3 — Referências (opcional)
-
-```yaml
-question: "Tem alguém que você admira fazendo esse cargo? (opcional)"
-header: "Referência"
-options:
-  - label: "Não tenho referência específica"
-    description: "Plugin pesquisa o estado da arte sem âncora."
-  - label: "Sim, vou descrever"
-    description: "Pode citar nome de pessoa, empresa, framework, escola — texto livre."
-```
-
-Se aluno escolher "Sim", segunda AskUserQuestion ou input texto livre.
-
-## 2. Cargo não-canônico — detecção
-
-Antes de pesquisar, fazer self-check rápido (pré-pesquisa):
-
-**Lista de heurísticas pra cargo não-canônico:**
-- Cargo contém palavras genéricas tipo "assistente", "ajudante", "helper" sem qualificador profissional
-- Cargo é uma função emocional/abstrata ("psicólogo do meu time", "motivador", "amigo")
-- Cargo é um animal/personagem/objeto ("dragão do código", "ninja", "guru")
-- Cargo é tão específico que provavelmente não tem corpus público ("revisor de copy de yoga prenatal evangélica")
-
-**Se qualquer heurística disparar:**
-
-```yaml
-question: "O cargo '{cargo}' não tem referência profissional clara no mercado.
-Posso pesquisar mesmo assim, mas o resultado pode ser genérico. Como prefere?"
-header: "Cargo atípico"
-options:
-  - label: "Pesquisar mesmo assim"
-    description: "Plugin tenta — se vier genérico, vamos refinar juntos no scorecard."
-  - label: "Quero reformular o cargo"
-    description: "Que profissão real mais se parece com o que você quer? (ex: coach, mentor, consultor)"
-  - label: "Cancelar contratação"
-    description: "Não criar agente agora."
-```
-
-## 3. Query template — bilingue, 6 campos
-
-Após briefing validado, montar query e invocar `/pesquisa -f` via Skill tool:
+Após briefing validado (`stages.2.briefing.options_signature == "LITERAL_v1"` em `rh-state.json`), montar query e gravar em `/tmp/rh-query-{slug}.txt` antes de chamar `scripts/run-pesquisa.sh`.
 
 ```
 Pesquisa profunda sobre o cargo "{cargo}" no contexto "{contexto_operacional}",
@@ -120,29 +45,37 @@ particularidade brasileira (controller BR ≠ US, copywriter de lançamento BR
 Datar a consulta no output final (DATE: YYYY-MM-DD).
 ```
 
-## 4. Validação do resultado da pesquisa
+> O wrapper `scripts/run-pesquisa.sh` **anexa** uma diretiva inviolável de output ao final dessa query exigindo que `/pesquisa` escreva o JSON conforme `schema/research.json` em `.claude/rh-research/{slug}-{date}.json`. Sem JSON válido, wrapper falha → Stage 3 aborta (não improvisar).
 
-Antes de virar scorecard, validar que `/pesquisa -f` retornou:
+## 2. Validação do resultado (automatizada)
 
-- [ ] Pelo menos 5 bullets em CORE RESPONSIBILITIES
-- [ ] Pelo menos 3 bullets em ENTREGÁVEIS TÍPICOS
-- [ ] Pelo menos 3 bullets em ANTI-PATTERNS
-- [ ] Data presente no output
-- [ ] Pelo menos 2 fontes citadas
+Validação é programática a partir da v0.2.0:
 
-**Se algum critério falhar:**
-- Mostrar ao fundador o que veio
-- AskUserQuestion: "pesquisa veio fraca — repetir, refinar query, ou seguir mesmo assim?"
+```bash
+python3 $CLAUDE_PLUGIN_ROOT/scripts/validate-stage.py research .claude/rh-research/{slug}-{date}.json
+```
 
-## 5. Mapeamento pesquisa → scorecard
+Critérios (todos hard requirements):
+- `core_responsibilities` >= 5 itens, cada um >= 10 chars
+- `entregaveis_tipicos` >= 3 itens
+- `anti_patterns` >= 3 itens
+- `input_tipico` >= 2 itens
+- `fontes` >= 2, com pelo menos 2 em tier A/B **em domínios distintos**
+- Cada fonte com CRAAP tem `craap.evidence` >= 20 chars (anti-inflation)
+- `date` no formato `YYYY-MM-DD`
 
-| Campo da pesquisa | Vai pra que parte do scorecard |
+Se falhar: AskUserQuestion (Repetir / Refinar / Cancelar) — **sem opção "seguir mesmo assim"**.
+
+## 3. Mapeamento pesquisa → scorecard
+
+| Campo da pesquisa (research.json) | Vai pra que parte do scorecard |
 |---|---|
-| CORE RESPONSIBILITIES | Base do "USE QUANDO" (verbos + situações) |
-| ENTREGÁVEIS TÍPICOS | Vira "SAI COM" |
-| INPUT TÍPICO | Vira "ENTRA COM" |
-| ANTI-PATTERNS | Vira "NÃO USE QUANDO" |
-| FRAMEWORKS / METODOLOGIAS | Vira "Práticas de mercado" no corpo do agente |
-| FERRAMENTAS / SKILLS COMPLEMENTARES | Vira "FERRAMENTAS INTERNAS" + frontmatter `skills:` e `tools:` |
+| `core_responsibilities[]` | Base do "USE QUANDO" (verbos + situações) |
+| `entregaveis_tipicos[]` | Vira "SAI COM" |
+| `input_tipico[]` | Vira "ENTRA COM" |
+| `anti_patterns[]` | Vira "NÃO USE QUANDO" |
+| `frameworks[]` | Vira "Práticas de mercado" no corpo do agente |
+| `ferramentas[]` | Vira "FERRAMENTAS INTERNAS" + frontmatter `skills:` e `tools:` |
+| `fontes[]` (top 3 tier A/B) | Vira "Fontes consultadas" no corpo |
 
-A LLM faz a tradução semântica (não é regex) — pesquisa "CORE RESPONSIBILITIES = lê contratos, busca jurisprudência, devolve resumo" vira USE QUANDO "Buscar jurisprudência STJ/STF sobre cláusulas problemáticas" + "Consolidar fontes em resumo estruturado".
+A LLM faz tradução semântica — não copia 1-to-1. Ex: `core_responsibilities: "lê contratos, busca jurisprudência, devolve resumo"` vira USE QUANDO "Buscar jurisprudência STJ/STF sobre cláusulas problemáticas" + "Consolidar fontes em resumo estruturado".

@@ -42,7 +42,7 @@
     },
     {
       "name": "rh",
-      "description": "RH automatizado pro Claude Code. /rh:contratar pesquisa o mercado real do cargo via /pesquisa e gera agente com scorecard estruturado (USE QUANDO / NÃO USE QUANDO / ENTRA COM / SAI COM). Ataca descrições vagas e skills não herdadas que travam squad iniciante.",
+      "description": "RH automatizado self-enforcing. /rh:contratar pesquisa mercado real do cargo via /pesquisa, valida via verifier independente, e gera agente com scorecard estruturado. v0.2.0: state machine em disco + hook PreToolUse + wrapper isolado tornam desvio mecanicamente impossível (não confia na disciplina do LLM).",
       "category": "produtividade",
       "author": {
         "name": "Thales Laray",
