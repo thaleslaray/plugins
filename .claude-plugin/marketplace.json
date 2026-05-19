@@ -39,6 +39,17 @@
       },
       "source": "./plugins/clint",
       "homepage": "https://github.com/thaleslaray/plugins/tree/main/plugins/clint"
+    },
+    {
+      "name": "rh",
+      "description": "RH automatizado pro Claude Code. /rh:contratar pesquisa o mercado real do cargo via /pesquisa e gera agente com scorecard estruturado (USE QUANDO / NÃO USE QUANDO / ENTRA COM / SAI COM). Ataca descrições vagas e skills não herdadas que travam squad iniciante.",
+      "category": "produtividade",
+      "author": {
+        "name": "Thales Laray",
+        "url": "https://instagram.com/thaleslaray"
+      },
+      "source": "./plugins/rh",
+      "homepage": "https://github.com/thaleslaray/plugins/tree/main/plugins/rh"
     }
   ]
 }

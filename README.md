@@ -20,6 +20,7 @@ Pra MCPs, depois do install rode `/<nome>:configure` pra entrar com as credencia
 | [`clint`](./plugins/clint) | MCP | sales | 0.4.0 | MCP server for the Clint CRM API (Brazilian) — 46 endpoints, FastMCP + Code Mode Source: [`clint-mcp`](https://github.com/thaleslaray/clint-mcp). |
 | [`hotmart`](./plugins/hotmart) | MCP | ecommerce | 0.4.1 | Hotmart API MCP server — sales, subscriptions, club, products, coupons, tickets, and negotiation, auto-generated from the official OpenAPI spec Source: [`hotmart-mcp`](https://github.com/thaleslaray/hotmart-mcp). |
 | [`pesquisa`](./plugins/pesquisa) | Skill | produtividade | 0.1.0 | Pesquisa profunda em funil multi-nível com fontes verificadas |
+| [`rh`](./plugins/rh) | Skill | produtividade | 0.1.0 | RH automatizado. `/rh:contratar` pesquisa mercado real do cargo via `/pesquisa` e gera agente com scorecard estruturado (USE QUANDO / NÃO USE QUANDO / ENTRA COM / SAI COM). |
 
 <!-- PLUGINS_TABLE_END -->
 
