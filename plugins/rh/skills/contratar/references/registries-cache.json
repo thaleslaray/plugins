@@ -1,0 +1,180 @@
+{
+  "aiskillstore": {
+    "base_url": "https://aiskillstore.io",
+    "type": "registry_html",
+    "skills_count": 0,
+    "skills": [],
+    "notes": "Next.js client-rendered. urllib pega skeleton; dados vêm via JS. Idealmente firecrawl."
+  },
+  "agentskill": {
+    "base_url": "https://agentskill.sh",
+    "type": "registry_html",
+    "skills_count": 0,
+    "skills": [],
+    "notes": "Client-rendered (Next.js). Inclui stars por skill. Idealmente firecrawl."
+  },
+  "aiagents": {
+    "base_url": "https://aiagentsdirectory.com",
+    "type": "registry_html",
+    "skills_count": 12,
+    "skills": [
+      {
+        "name": "webapp-testing",
+        "description": "Toolkit for interacting with and testing local web applications using Playwright. Supports verifying frontend functionality, debugging UI behavior, capturing browser screenshots, and viewing browser logs.",
+        "github_url": "https://github.com/anthropics/skills/tree/main/skills/webapp-testing",
+        "import_url": "https://aiagentsdirectory.com/skills/anthropic-anthropics-skills-webapp-testing",
+        "metadata": {
+          "stars": 122242,
+          "source_repo": "anthropics/skills",
+          "source_provider": "anthropic",
+          "last_commit": "2026-04-20T21:38:16.000Z",
+          "install_command": "python \"$CODEX_HOME/skills/.system/skill-installer/scripts/install-skill-from-github.py\" --repo anthropics/skills --path skills/webapp-testing"
+        }
+      },
+      {
+        "name": "web-artifacts-builder",
+        "description": "Suite of tools for creating elaborate, multi-component claude.ai HTML artifacts using modern frontend web technologies (React, Tailwind CSS, shadcn/ui). Use for complex artifacts requiring state management, routing, or shadcn/ui components - not for simple sin",
+        "github_url": "https://github.com/anthropics/skills/tree/main/skills/web-artifacts-builder",
+        "import_url": "https://aiagentsdirectory.com/skills/anthropic-anthropics-skills-web-artifacts-builder",
+        "metadata": {
+          "stars": 122242,
+          "source_repo": "anthropics/skills",
+          "source_provider": "anthropic",
+          "last_commit": "2026-04-20T21:38:16.000Z",
+          "install_command": "python \"$CODEX_HOME/skills/.system/skill-installer/scripts/install-skill-from-github.py\" --repo anthropics/skills --path skills/web-artifacts-builder"
+        }
+      },
+      {
+        "name": "theme-factory",
+        "description": "Toolkit for styling artifacts with a theme. These artifacts can be slides, docs, reportings, HTML landing pages, etc. There are 10 pre-set themes with colors/fonts that you can apply to any artifact that has been creating, or can generate a new theme on-the-fl",
+        "github_url": "https://github.com/anthropics/skills/tree/main/skills/theme-factory",
+        "import_url": "https://aiagentsdirectory.com/skills/anthropic-anthropics-skills-theme-factory",
+        "metadata": {
+          "stars": 122242,
+          "source_repo": "anthropics/skills",
+          "source_provider": "anthropic",
+          "last_commit": "2026-04-20T21:38:16.000Z",
+          "install_command": "python \"$CODEX_HOME/skills/.system/skill-installer/scripts/install-skill-from-github.py\" --repo anthropics/skills --path skills/theme-factory"
+        }
+      },
+      {
+        "name": "slack-gif-creator",
+        "description": "Knowledge and utilities for creating animated GIFs optimized for Slack. Provides constraints, validation tools, and animation concepts. Use when users request animated GIFs for Slack like \"make me a GIF of X doing Y for Slack.\"",
+        "github_url": "https://github.com/anthropics/skills/tree/main/skills/slack-gif-creator",
+        "import_url": "https://aiagentsdirectory.com/skills/anthropic-anthropics-skills-slack-gif-creator",
+        "metadata": {
+          "stars": 122242,
+          "source_repo": "anthropics/skills",
+          "source_provider": "anthropic",
+          "last_commit": "2026-04-20T21:38:16.000Z",
+          "install_command": "python \"$CODEX_HOME/skills/.system/skill-installer/scripts/install-skill-from-github.py\" --repo anthropics/skills --path skills/slack-gif-creator"
+        }
+      },
+      {
+        "name": "skill-creator",
+        "description": "Create new skills, modify and improve existing skills, and measure skill performance. Use when users want to create a skill from scratch, edit, or optimize an existing skill, run evals to test a skill, benchmark skill performance with variance analysis, or opt",
+        "github_url": "https://github.com/anthropics/skills/tree/main/skills/skill-creator",
+        "import_url": "https://aiagentsdirectory.com/skills/anthropic-anthropics-skills-skill-creator",
+        "metadata": {
+          "stars": 122242,
+          "source_repo": "anthropics/skills",
+          "source_provider": "anthropic",
+          "last_commit": "2026-04-20T21:38:16.000Z",
+          "install_command": "python \"$CODEX_HOME/skills/.system/skill-installer/scripts/install-skill-from-github.py\" --repo anthropics/skills --path skills/skill-creator"
+        }
+      },
+      {
+        "name": "mcp-builder",
+        "description": "Guide for creating high-quality MCP (Model Context Protocol) servers that enable LLMs to interact with external services through well-designed tools. Use when building MCP servers to integrate external APIs or services, whether in Python (FastMCP) or Node/Type",
+        "github_url": "https://github.com/anthropics/skills/tree/main/skills/mcp-builder",
+        "import_url": "https://aiagentsdirectory.com/skills/anthropic-anthropics-skills-mcp-builder",
+        "metadata": {
+          "stars": 122242,
+          "source_repo": "anthropics/skills",
+          "source_provider": "anthropic",
+          "last_commit": "2026-04-20T21:38:16.000Z",
+          "install_command": "python \"$CODEX_HOME/skills/.system/skill-installer/scripts/install-skill-from-github.py\" --repo anthropics/skills --path skills/mcp-builder"
+        }
+      },
+      {
+        "name": "internal-comms",
+        "description": "A set of resources to help me write all kinds of internal communications, using the formats that my company likes to use. Claude should use this skill whenever asked to write some sort of internal communications (status reports, leadership updates, 3P updates,",
+        "github_url": "https://github.com/anthropics/skills/tree/main/skills/internal-comms",
+        "import_url": "https://aiagentsdirectory.com/skills/anthropic-anthropics-skills-internal-comms",
+        "metadata": {
+          "stars": 122242,
+          "source_repo": "anthropics/skills",
+          "source_provider": "anthropic",
+          "last_commit": "2026-04-20T21:38:16.000Z",
+          "install_command": "python \"$CODEX_HOME/skills/.system/skill-installer/scripts/install-skill-from-github.py\" --repo anthropics/skills --path skills/internal-comms"
+        }
+      },
+      {
+        "name": "claude-api",
+        "description": "Build, debug, and optimize Claude API / Anthropic SDK apps. Apps built with this skill should include prompt caching. Also handles migrating existing Claude API code between Claude model versions (4.5 → 4.6, 4.6 → 4.7, retired-model replacements). TRIGGER when",
+        "github_url": "https://github.com/anthropics/skills/tree/main/skills/claude-api",
+        "import_url": "https://aiagentsdirectory.com/skills/anthropic-anthropics-skills-claude-api",
+        "metadata": {
+          "stars": 122242,
+          "source_repo": "anthropics/skills",
+          "source_provider": "anthropic",
+          "last_commit": "2026-04-20T21:38:16.000Z",
+          "install_command": "python \"$CODEX_HOME/skills/.system/skill-installer/scripts/install-skill-from-github.py\" --repo anthropics/skills --path skills/claude-api"
+        }
+      },
+      {
+        "name": "canvas-design",
+        "description": "Create beautiful visual art in .png and .pdf documents using design philosophy. You should use this skill when the user asks to create a poster, piece of art, design, or other static piece. Create original visual designs, never copying existing artists' work t",
+        "github_url": "https://github.com/anthropics/skills/tree/main/skills/canvas-design",
+        "import_url": "https://aiagentsdirectory.com/skills/anthropic-anthropics-skills-canvas-design",
+        "metadata": {
+          "stars": 122242,
+          "source_repo": "anthropics/skills",
+          "source_provider": "anthropic",
+          "last_commit": "2026-04-20T21:38:16.000Z",
+          "install_command": "python \"$CODEX_HOME/skills/.system/skill-installer/scripts/install-skill-from-github.py\" --repo anthropics/skills --path skills/canvas-design"
+        }
+      },
+      {
+        "name": "brand-guidelines",
+        "description": "Applies Anthropic's official brand colors and typography to any sort of artifact that may benefit from having Anthropic's look-and-feel. Use it when brand colors or style guidelines, visual formatting, or company design standards apply.",
+        "github_url": "https://github.com/anthropics/skills/tree/main/skills/brand-guidelines",
+        "import_url": "https://aiagentsdirectory.com/skills/anthropic-anthropics-skills-brand-guidelines",
+        "metadata": {
+          "stars": 122242,
+          "source_repo": "anthropics/skills",
+          "source_provider": "anthropic",
+          "last_commit": "2026-04-20T21:38:16.000Z",
+          "install_command": "python \"$CODEX_HOME/skills/.system/skill-installer/scripts/install-skill-from-github.py\" --repo anthropics/skills --path skills/brand-guidelines"
+        }
+      },
+      {
+        "name": "algorithmic-art",
+        "description": "Creating algorithmic art using p5.js with seeded randomness and interactive parameter exploration. Use this when users request creating art using code, generative art, algorithmic art, flow fields, or particle systems. Create original algorithmic art rather th",
+        "github_url": "https://github.com/anthropics/skills/tree/main/skills/algorithmic-art",
+        "import_url": "https://aiagentsdirectory.com/skills/anthropic-anthropics-skills-algorithmic-art",
+        "metadata": {
+          "stars": 122242,
+          "source_repo": "anthropics/skills",
+          "source_provider": "anthropic",
+          "last_commit": "2026-04-20T21:38:16.000Z",
+          "install_command": "python \"$CODEX_HOME/skills/.system/skill-installer/scripts/install-skill-from-github.py\" --repo anthropics/skills --path skills/algorithmic-art"
+        }
+      },
+      {
+        "name": "CLI Creator",
+        "description": "Build CLIs for Codex",
+        "github_url": "https://github.com/openai/skills/tree/main/skills/.curated/cli-creator",
+        "import_url": "https://aiagentsdirectory.com/skills/openai-openai-skills-cli-creator",
+        "metadata": {
+          "stars": 17269,
+          "source_repo": "openai/skills",
+          "source_provider": "openai",
+          "last_commit": "2026-04-10T18:02:02.000Z",
+          "install_command": "python \"$CODEX_HOME/skills/.system/skill-installer/scripts/install-skill-from-github.py\" --repo openai/skills --path skills/.curated/cli-creator"
+        }
+      }
+    ],
+    "notes": "Next.js + ISR caching. Categorizado. Idealmente firecrawl."
+  }
+}

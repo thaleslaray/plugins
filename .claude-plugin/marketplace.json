@@ -42,7 +42,7 @@
     },
     {
       "name": "rh",
-      "description": "RH automatizado self-enforcing. /rh:contratar pesquisa mercado real do cargo via /pesquisa, valida via verifier independente, e gera agente com scorecard estruturado. v0.2.0: state machine em disco + hook PreToolUse + wrapper isolado tornam desvio mecanicamente impossível (não confia na disciplina do LLM).",
+      "description": "RH automatizado scorecard-first. /rh:contratar infere scorecard cruzando cargo + .claude/agents/ + ~/.claude/skills/ (inventário real) + prompt, descobre candidatos em paralelo (GitHub canonical + 3 registries + MCPs), curadoria item-a-item via TaskCreate, pesquisa externa SÓ nos gaps com verifier independente. v0.3.0 traz paridade com /matriz:contratar 5.5.0 adaptado pra projeto qualquer (sem brand/, sem company.md, sem employees.json).",
       "category": "produtividade",
       "author": {
         "name": "Thales Laray",

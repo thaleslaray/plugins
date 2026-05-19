@@ -34,12 +34,13 @@ def validate_state(state: dict) -> bool:
         if field not in state:
             err(f"missing field: {field}")
             ok = False
-    if state.get("version") != "0.2.0":
-        err(f"version must be 0.2.0 (got {state.get('version')})")
+    if state.get("version") not in ("0.2.0", "0.3.0"):
+        err(f"version must be 0.2.0 or 0.3.0 (got {state.get('version')})")
         ok = False
     cs = state.get("current_stage")
-    if not isinstance(cs, int) or not (1 <= cs <= 6):
-        err(f"current_stage must be 1-6 (got {cs})")
+    max_stage = 8 if state.get("version") == "0.3.0" else 6
+    if not isinstance(cs, int) or not (1 <= cs <= max_stage):
+        err(f"current_stage must be 1-{max_stage} (got {cs})")
         ok = False
     return ok
 

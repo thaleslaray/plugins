@@ -1,18 +1,16 @@
 #!/usr/bin/env python3
 """
 PreToolUse hook — bloqueia Write em .claude/agents/*.md quando a state
-machine de /rh:contratar não validou Stages 3 e 4.
+machine de /rh:contratar não validou Stages bloqueantes.
 
-Lê stdin (JSON do Claude Code hook protocol). Exit 2 com mensagem no
-stderr = bloqueia a tool call. Exit 0 = permite.
+Stages bloqueantes v0.3.0:
+- Stage 3 (scorecard) — status: complete + approved_at presente
+- Stage 5 (curation) — status: complete
+- Stage 6 (gaps research) — status: complete + verifier_verdict: pass
 
-Log de violação em .claude/rh-violations.log (telemetria — M8).
+Hook permite quando rh-state.json não existe (Write fora do fluxo).
 
-Regras:
-- Só age se o tool é Write E target casa .claude/agents/*.md
-- Se não há .claude/rh-state.json → permite (Write fora do fluxo /rh:contratar)
-- Se há rh-state.json mas stages 3 ou 4 não estão complete → BLOQUEIA
-- Se há rh-state.json e stage 3 tem verifier_verdict != "pass" → BLOQUEIA
+Telemetria de violação em .claude/rh-violations.log.
 """
 import json
 import os
@@ -58,9 +56,9 @@ def main() -> int:
         return 0
 
     target = raw_path if os.path.isabs(raw_path) else os.path.join(cwd, raw_path)
-
     norm_target = os.path.normpath(target)
     parts = norm_target.split(os.sep)
+
     in_agents_dir = False
     for i in range(len(parts) - 1):
         if parts[i] == ".claude" and parts[i + 1] == "agents":
@@ -81,37 +79,49 @@ def main() -> int:
         with open(state_path) as f:
             state = json.load(f)
     except Exception as e:
-        msg = f"BLOCKED: .claude/rh-state.json existe mas está corrompido ({e}). /rh:contratar não pode continuar. Aborte e reinicie a contratação."
+        msg = (
+            f"BLOCKED: .claude/rh-state.json existe mas está corrompido ({e}). "
+            f"/rh:contratar não pode continuar. Aborte e reinicie a contratação."
+        )
         log_violation("state_corrupted", target, {"error": str(e)})
         print(msg, file=sys.stderr)
         return 2
 
     stages = state.get("stages", {})
     s3 = stages.get("3", {})
-    s4 = stages.get("4", {})
+    s5 = stages.get("5", {})
+    s6 = stages.get("6", {})
 
-    def fail(reason: str) -> int:
+    state_dump = {"stage3": s3, "stage5": s5, "stage6": s6}
+
+    def fail(reason: str, next_action: str) -> int:
         msg = (
             f"BLOCKED: /rh:contratar tentou criar agente sem completar pipeline.\n"
             f"  Razão: {reason}\n"
             f"  Target: {raw_path}\n"
-            f"  Stage 3 status: {s3.get('status', '<missing>')}\n"
-            f"  Stage 3 verifier_verdict: {s3.get('verifier_verdict', '<missing>')}\n"
-            f"  Stage 4 status: {s4.get('status', '<missing>')}\n\n"
-            f"Hook M3. Retorne ao stage que falhou e complete-o conforme SKILL.md."
+            f"  Stage 3 (scorecard) status: {s3.get('status', '<missing>')}, approved_at: {s3.get('approved_at', '<missing>')}\n"
+            f"  Stage 5 (curation) status: {s5.get('status', '<missing>')}\n"
+            f"  Stage 6 (gaps research) status: {s6.get('status', '<missing>')}, verifier_verdict: {s6.get('verifier_verdict', '<missing>')}\n"
+            f"\n"
+            f"Próximo passo: {next_action}"
         )
-        log_violation(reason, target, {"stage3": s3, "stage4": s4})
+        log_violation(reason, target, state_dump)
         print(msg, file=sys.stderr)
         return 2
 
     if s3.get("status") != "complete":
-        return fail("Stage 3 (pesquisa) não está complete")
-    if s3.get("verifier_verdict") != "pass":
-        return fail(f"Stage 3 verifier_verdict != 'pass' (atual: {s3.get('verifier_verdict')})")
-    if s4.get("status") != "complete":
-        return fail("Stage 4 (scorecard) não está complete — aluno não aprovou")
-    if not s4.get("approved_at"):
-        return fail("Stage 4 sem approved_at — aluno não aprovou o scorecard")
+        return fail("Stage 3 (scorecard) não está complete", "Rode scorecard-inference.py + LLM completa slots + AskUserQuestion de aprovação.")
+    if not s3.get("approved_at"):
+        return fail("Stage 3 sem approved_at — fundador não aprovou scorecard", "Apresente scorecard via AskUserQuestion e marque approved_at no rh-state.json.")
+    if s5.get("status") != "complete":
+        return fail("Stage 5 (curation) não está complete", "Rode TaskCreate granular pra cada candidate, espere fundador resolver, persista curation.json.")
+    if s6.get("status") != "complete":
+        return fail("Stage 6 (gaps research) não está complete", "Rode scripts/run-pesquisa.sh nos gaps + verifier externo.")
+    if s6.get("verifier_verdict") != "pass":
+        return fail(
+            f"Stage 6 verifier_verdict != 'pass' (atual: {s6.get('verifier_verdict')})",
+            "Verifier rejeitou a research. Repita Stage 6 ou aplique fixes do verifier_report.",
+        )
 
     return 0
 

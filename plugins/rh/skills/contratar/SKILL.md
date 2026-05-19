@@ -1,26 +1,24 @@
 ---
 name: contratar
 description: >
-  Contrata um novo agente pro projeto atual via pipeline de 6 stages —
-  briefing curto, pesquisa de mercado real do cargo (via /pesquisa -f
-  bilingue), scorecard estruturado validado pelo fundador, e criação do
-  arquivo .claude/agents/{slug}.md com frontmatter completo (description,
-  tools, skills sugeridas). Quando atinge 3 agentes, oferece registrar
-  workflow do squad no CLAUDE.md do projeto via marcadores HTML preservando
-  conteúdo existente.
+  Contrata novo agente pro projeto atual via pipeline de 8 stages com
+  scorecard-first: briefing → inferência cruzando cargo + inventário local
+  + .claude/agents/ + prompt → descoberta paralela de skills (locais,
+  GitHub canonical, registries, MCPs) → curadoria item-a-item via
+  TaskCreate → pesquisa externa apenas nos gaps via /pesquisa em
+  subprocess isolado → verifier independente → criação em
+  .claude/agents/{slug}.md com frontmatter completo. Hook PreToolUse
+  bloqueia Write prematuro.
 
   TRIGGER when: aluno quer contratar agente COM pesquisa de mercado real
-  embutida — "contrata um copywriter com pesquisa primeiro", "monta um agente
-  baseado em prática real", "quero um agente bem feito, não genérico",
-  "preciso de um agente com scorecard validado", "contrata pesquisador que
-  faz pesquisa de cargo antes". Também quando aluno mencionar que quer
-  agente novo PARA UM SQUAD (não isolado) ou pediu por "RH automatizado".
+  + curadoria do inventário real de skills. "contrata um copywriter
+  aproveitando minhas skills", "monta agente baseado em prática real e
+  no que eu tenho instalado", "preciso de RH automatizado com
+  inferência".
 
-  DO NOT TRIGGER when: aluno quer criar agente RÁPIDO sem pesquisa de mercado
-  (use /agents nativo do Claude Code — mais direto), quer EDITAR agente
-  existente (use /agents), quer rodar uma tarefa pontual sem contratar
-  agente (use a skill apropriada direto), ou já tem o cargo definido e só
-  quer um agente com description simples sem o overhead de scorecard.
+  DO NOT TRIGGER when: aluno quer agente RÁPIDO sem curadoria (use
+  /agents nativo), quer EDITAR agente existente, ou tarefa pontual sem
+  contratar agente.
 user-invocable: true
 argument-hint: "[cargo em kebab-case ou descrição livre]"
 ---
@@ -29,152 +27,119 @@ argument-hint: "[cargo em kebab-case ou descrição livre]"
 
 <INVIOLABLE>
 
-Esta skill é **self-enforcing** — não confia na disciplina do LLM. Quatro regras mecânicas:
+Esta skill é **self-enforcing**. Cinco regras mecânicas:
 
-1. **State machine em disco.** Cada stage atualiza `.claude/rh-state.json`. Hook `PreToolUse` em `Write` lê esse arquivo e **bloqueia** qualquer `Write` em `.claude/agents/*.md` que aconteça com Stage 3 (pesquisa) ou Stage 4 (scorecard) incompletos. Não é convenção — é hard stop. Se você vê `BLOCKED:` no stderr de Write, **não tente contornar**: volte ao stage que falhou.
+1. **State machine em disco.** Cada stage atualiza `.claude/rh-state.json`. Hook `PreToolUse` em `Write` bloqueia Write em `.claude/agents/*.md` se Stages 3-7 não estiverem complete + scorecard approved + curation resolved + verifier pass.
 
-2. **Tool aninhada retornou instruções em vez de executar = ABORTE.** Se invocar uma tool e ela responder com o conteúdo do seu próprio `SKILL.md` (sinal de que carregou mas não executou autonomamente nessa harness), **NÃO substitua a tool por chamadas próprias** (ex: rodar `perplexity_search` direto quando deveria ser `/pesquisa`). Isso é o anti-pattern "executar internamente" documentado na `/pesquisa` v3.1. Aborte o stage, marque `status: aborted` no rh-state.json com `abort_reason`, e avise o fundador. Improvisar = violação.
+2. **Tool aninhada retornou instruções em vez de executar = ABORTE.** Se uma tool responde com seu próprio SKILL.md (sinal de carregamento sem execução autônoma), NÃO substitua por chamadas próprias. Aborte o stage, marque `status: aborted` com `abort_reason`, avise o fundador.
 
-3. **Blocos `<LITERAL_DO_NOT_ADAPT>` são verbatim.** As opções de `AskUserQuestion` marcadas com esse bloco são **copiadas literalmente** — labels e descriptions exatamente como escritos. Não adapte ao cargo. Não traduza. Não "melhore" pro contexto. Se você sente que o cargo pede opções diferentes, **aborte e pergunte ao fundador antes** — não improvise pra "ficar útil".
+3. **Blocos `<LITERAL_DO_NOT_ADAPT>` são verbatim.** Opções de AskUserQuestion marcadas são copiadas literalmente. Adaptar = violação.
 
-4. **Confiança ALTA exige verifier externo.** Stage 3 só pode marcar `verifier_verdict: pass` quando um `Agent({subagent_type: Explore})` independente valida o JSON da pesquisa contra `schema/research.json`. Sem verifier rodado, máximo reportável é "MÉDIA". Hook M3 também bloqueia se verdict != pass.
+4. **5 HITLs inviolável.** Mesmo em modo automático, 5 pontos exigem `AskUserQuestion` real (não pode auto-responder): briefing, aprovação do scorecard, curadoria item-a-item (TaskCreate), ênfase, aprovação final do agente.
+
+5. **Confiança HIGH exige verifier externo.** Stage 6 só pode marcar `verifier_verdict: pass` quando `Agent({subagent_type: Explore})` ou `claude -p` subprocess independente valida o JSON. Sem verifier rodado, máximo é MÉDIA.
 
 </INVIOLABLE>
 
-Contrata um agente pro projeto atual com pesquisa de mercado por baixo.
+Contrata um agente pro projeto atual via pipeline scorecard-first portado do `/matriz:contratar` 5.5.0 e adaptado pro contexto de projeto-qualquer (sem brand/, sem company.md, sem employees.json).
 
-**Audiência:** aluno da imersão Operação AutonomIA T1+ que fechou a Fase 5
-(Squads) e quer escalar contratação sem cair nos erros do B6 (descrição vaga,
-skills não herdadas, papéis sobrepostos).
+**Audiência:** aluno da imersão Operação AutonomIA T1+ que quer escalar contratação com curadoria do inventário real de skills, não suposições do LLM.
 
-**Pré-requisito hard:** skill `/pesquisa` instalada. Sem ela, skill aborta com
-erro educativo apontando pra F1 B5 do guia.
+**Pré-requisito hard:** skill `/pesquisa` instalada (para o Stage 6 — pesquisa externa de gaps).
 
-**Resultado esperado:** 1 arquivo `.claude/agents/{slug}.md` criado +
-opcionalmente `CLAUDE.md` atualizado com workflow de squad (quando
-agent_count >= 3) + `.claude/rh-state.json` com trilha auditável dos 6 stages.
+**Resultado:** 1 arquivo `.claude/agents/{slug}.md` + `.claude/rh-state.json` com trilha auditável de 8 stages + `.claude/rh-research/{slug}-{date}.json` (research) + `.claude/rh-research/{slug}-{date}.verifier.json` (verifier report).
 
-## Artefatos em disco (state machine)
+## Artefatos em disco
 
-| Arquivo | Quando aparece | Quem escreve |
+| Arquivo | Quando | Quem escreve |
 |---|---|---|
-| `.claude/rh-state.json` | Início do Stage 1 | LLM (a cada transição de stage) |
-| `.claude/rh-research/{slug}-{YYYY-MM-DD}.json` | Fim do Stage 3 | Wrapper `scripts/run-pesquisa.sh` |
-| `.claude/rh-research/{slug}-{YYYY-MM-DD}.verifier.json` | Stage 3 verifier | Subagent Explore |
-| `.claude/agents/{slug}.md` | Stage 5 | LLM — **bloqueado por hook se rh-state.json não validar** |
+| `.claude/rh-state.json` | Stage 1 | LLM (atualiza a cada transição) |
+| `.claude/rh-research/{slug}-{date}.scorecard.json` | Stage 3 | scorecard-inference.py + LLM |
+| `.claude/rh-research/{slug}-{date}.discovery.json` | Stage 4 | fetch-* + scorecard-filter |
+| `.claude/rh-research/{slug}-{date}.curation.json` | Stage 5 | TaskCreate granular → LLM consolida |
+| `.claude/rh-research/{slug}-{date}.gaps.json` | Stage 6 | wrapper run-pesquisa.sh + verifier |
+| `.claude/rh-research/{slug}-{date}.verifier.json` | Stage 6 | claude -p subprocess INDEPENDENTE |
+| `.claude/agents/{slug}.md` | Stage 7 | LLM — hook bloqueia se rh-state.json incompleto |
 | `.claude/rh-violations.log` | Sempre que hook bloqueia | Hook (telemetria) |
+
+## Fluxo — 8 stages
+
+```
+1. Pré-flight (detect /pesquisa, slug, init state machine)
+2. Briefing (3 AskUserQuestion LITERAIS) — HITL #1
+3. Scorecard (inference + LLM completa slots + aprovação) — HITL #2
+4. Discovery paralela (local + github + registries + mcps)
+5. Curadoria item-a-item via TaskCreate — HITL #3
+6. Gaps research (wrapper isolado /pesquisa + verifier externo)
+7. Criação do agente (Write em .claude/agents/ — hook protege) — HITL #4 (ênfase)
+8. Squad workflow (opcional, se agent_count >= 3)
+```
 
 ## Documentos de referência (carregados sob demanda)
 
-- `references/scorecard-format.md` — formato visual do scorecard + mapeamento pro `.md` do agente
-- `references/claudemd-merge.md` — marcadores HTML, lógica de merge do Stage 6
-
-(O conteúdo de "briefing prévio" e "query template" foi **inlinead** neste SKILL.md a partir da v0.2.0 — `references/prompt-pesquisa.md` mantido só pro template da query do Stage 3.)
-
-## Fluxo — 6 stages
-
-```
-Stage 1 — Pré-flight (detectar /pesquisa, validar argumentos, inicializar rh-state.json)
-   ↓ write rh-state.json: stages.1.status=complete
-Stage 2 — Briefing (3 AskUserQuestion LITERAIS)
-   ↓ write rh-state.json: stages.2 com briefing
-Stage 3 — Pesquisa (wrapper Bash → JSON) + Verifier externo
-   ↓ write rh-state.json: stages.3 com verifier_verdict
-Stage 4 — Scorecard (apresentar, aprovar/ajustar)
-   ↓ write rh-state.json: stages.4.approved_at
-Stage 5 — Criação (Write em .claude/agents/{slug}.md — hook valida)
-   ↓ write rh-state.json: stages.5.status=complete
-Stage 6 — Squad workflow (opcional, se agent_count >= 3)
-```
+- `references/scorecard-format.md` — formato do scorecard final + mapeamento pro frontmatter
+- `references/claudemd-merge.md` — marcadores HTML e lógica de merge do Stage 8
 
 ---
 
 ## Stage 1 — Pré-flight
 
-### 1.1 Detectar `/pesquisa` instalado
+### 1.1 Detectar `/pesquisa`
 
 ```bash
-if [ -f "$HOME/.claude/skills/pesquisa/SKILL.md" ]; then
-  echo "FOUND_USER"
-elif [ -n "$(find "$HOME/.claude/plugins" -path '*/pesquisa/SKILL.md' -type f 2>/dev/null | head -1)" ]; then
-  echo "FOUND_PLUGIN"
-else
-  echo "NOT_FOUND"
-fi
+if [ -f "$HOME/.claude/skills/pesquisa/SKILL.md" ]; then echo "FOUND_USER"
+elif [ -n "$(find "$HOME/.claude/plugins" -path '*/pesquisa/SKILL.md' -type f 2>/dev/null | head -1)" ]; then echo "FOUND_PLUGIN"
+else echo "NOT_FOUND"; fi
 ```
 
-**Se `NOT_FOUND`:** abortar com erro educativo (texto exato abaixo). Não inicializar `rh-state.json`.
-
-```
-⚠ Plugin RH precisa da skill /pesquisa pra funcionar.
-
-A skill /pesquisa é o motor de pesquisa de mercado por baixo — sem ela,
-o agente nasceria do que você acha sobre o cargo, não do que o cargo é no
-mundo real. É justamente isso que diferencia esse RH do /agents nativo.
-
-📦 Como instalar:
-  1. Baixe pesquisa.skill em:
-     https://operacaoautonomia.escoladeautomacao.com.br/#/f1/b5
-  2. Salve em ~/.claude/skills/
-  3. Rode /rh:contratar novamente
-```
+Se `NOT_FOUND`: abortar com erro educativo apontando pra F1 B5 da imersão.
 
 ### 1.2 Validar argumento
 
-| Argumento | Ação |
-|---|---|
-| Vazio | AskUserQuestion: "Qual cargo você quer contratar?" — texto livre |
-| Kebab-case válido | Usar direto como slug |
-| Descrição livre | Normalizar pra kebab-case, mostrar pra confirmar |
-| Com acentos | Remover acentos, mostrar pra confirmar |
+Vazio → AskUserQuestion "qual cargo?". Kebab-case → usar direto. Descrição livre → normalizar e confirmar. Acentos → remover e confirmar.
 
 ### 1.3 Validar slug único
 
 ```bash
-if [ -f ".claude/agents/${slug}.md" ]; then echo "EXISTS"; else echo "FREE"; fi
+[ -f ".claude/agents/${slug}.md" ] && echo "EXISTS" || echo "FREE"
 ```
 
-Se `EXISTS`: AskUserQuestion (Sobrescrever / Sufixo v2 / Cancelar). Se Cancelar, abortar IMEDIATAMENTE.
+EXISTS → AskUserQuestion (Sobrescrever / Sufixo v2 / Cancelar). Cancelar = abort imediato.
 
-### 1.4 Inicializar `rh-state.json`
+### 1.4 Inicializar state machine
 
 ```bash
 mkdir -p .claude/agents .claude/rh-research
 ```
 
-Escrever `.claude/rh-state.json` com:
+Escrever `.claude/rh-state.json`:
 
 ```json
 {
-  "version": "0.2.0",
-  "slug": "<slug-final>",
-  "started_at": "<ISO8601 now>",
+  "version": "0.3.0",
+  "slug": "<slug>",
+  "started_at": "<ISO8601>",
   "current_stage": 1,
   "stages": {
-    "1": {"status": "complete", "completed_at": "<now>"},
+    "1": {"status": "complete"},
     "2": {"status": "pending"},
     "3": {"status": "pending"},
     "4": {"status": "pending"},
     "5": {"status": "pending"},
-    "6": {"status": "pending"}
+    "6": {"status": "pending"},
+    "7": {"status": "pending"},
+    "8": {"status": "pending"}
   }
 }
 ```
 
-Validar com `python3 $CLAUDE_PLUGIN_ROOT/scripts/validate-stage.py state .claude/rh-state.json` — se exit != 0, abortar.
-
-### 1.5 Anunciar
-
-```
-🤝 Vou contratar {cargo}. State machine inicializada (.claude/rh-state.json).
-   Primeiro, 3 perguntas LITERAIS de briefing.
-```
+Validar via `python3 $CLAUDE_PLUGIN_ROOT/scripts/validate-stage.py state .claude/rh-state.json`.
 
 ---
 
-## Stage 2 — Briefing
+## Stage 2 — Briefing (HITL #1)
 
-**Antes de cada AskUserQuestion**, marcar `stages.2.status = "in_progress"` no rh-state.json.
+Marcar `stages.2.status = "in_progress"`.
 
 ### 2.1 Pergunta 1 — Contexto operacional
 
@@ -195,8 +160,6 @@ options:
 ```
 </LITERAL_DO_NOT_ADAPT>
 
-**REGRA:** copiar verbatim. Substituir apenas `{cargo}` no `question`. Não trocar labels nem descriptions. Não adicionar nem remover opções.
-
 ### 2.2 Pergunta 2 — Tipo de output
 
 <LITERAL_DO_NOT_ADAPT>
@@ -216,7 +179,7 @@ options:
 ```
 </LITERAL_DO_NOT_ADAPT>
 
-### 2.3 Pergunta 3 — Referência (opcional)
+### 2.3 Pergunta 3 — Referência
 
 <LITERAL_DO_NOT_ADAPT>
 ```yaml
@@ -231,294 +194,317 @@ options:
 ```
 </LITERAL_DO_NOT_ADAPT>
 
-Se "Sim", pedir texto livre via mensagem follow-up.
-
-### 2.4 Self-check de cargo não-canônico
-
-Heurísticas:
-- Contém "assistente"/"ajudante"/"helper" sem qualificador
-- É função emocional/abstrata
-- É animal/personagem/objeto
-- Hiperespecífico (3+ qualificadores raros)
-
-Se qualquer flag:
-
-<LITERAL_DO_NOT_ADAPT>
-```yaml
-question: "O cargo '{cargo}' não tem referência profissional clara no mercado. Posso pesquisar mesmo assim, mas o resultado pode ser genérico. Como prefere?"
-header: "Cargo atípico"
-multiSelect: false
-options:
-  - label: "Pesquisar mesmo assim"
-    description: "Plugin tenta — se vier genérico, vamos refinar juntos no scorecard."
-  - label: "Quero reformular o cargo"
-    description: "Que profissão real mais se parece com o que você quer? (ex: coach, mentor, consultor)"
-  - label: "Cancelar contratação"
-    description: "Não criar agente agora."
-```
-</LITERAL_DO_NOT_ADAPT>
-
-### 2.5 Persistir briefing no rh-state.json
+### 2.4 Persistir
 
 ```json
-{
-  "stages": {
-    "2": {
-      "status": "complete",
-      "completed_at": "<now>",
-      "briefing": {
-        "contexto_operacional": "<label exato escolhido>",
-        "tipo_output": "<label exato>",
-        "referencia": "<texto livre ou vazio>",
-        "options_signature": "LITERAL_v1"
-      }
-    }
-  },
-  "current_stage": 3
-}
+{"stages": {"2": {"status": "complete", "briefing": {"contexto_operacional": "...", "tipo_output": "...", "referencia": "...", "options_signature": "LITERAL_v1"}}}, "current_stage": 3}
 ```
-
-`options_signature: "LITERAL_v1"` é **assinatura de conformidade** — declaração de que você usou as opções literais. Se você adaptou, deve marcar `"options_signature": "ADAPTED"` e o verifier do Stage 3 vai rejeitar.
 
 ---
 
-## Stage 3 — Pesquisa + Verifier externo
+## Stage 3 — Scorecard Inference (HITL #2)
 
-**Marcar `stages.3.status = "in_progress"`.**
+Marcar `stages.3.status = "in_progress"`.
 
-### 3.1 Montar query
+### 3.1 Rodar script mecânico
 
-Aplicar template de `references/prompt-pesquisa.md §3` substituindo cargo, contexto, tipo de output, referência. Salvar em `/tmp/rh-query-{slug}.txt`.
+```bash
+python3 $CLAUDE_PLUGIN_ROOT/scripts/scorecard-inference.py \
+  --cargo "<slug>" \
+  --prompt "<briefing consolidado dos 3 stages anteriores>" \
+  --project-root "$(pwd)" \
+  > .claude/rh-research/<slug>-<date>.scorecard-draft.json
+```
 
-### 3.2 Invocar wrapper isolado
+O script extrai mecanicamente:
+- `team_state_mechanical`: agentes em `.claude/agents/` (descriptions + skills declaradas)
+- `local_skills_inventory`: skills em `~/.claude/skills/` + plugin caches
+- `prompt_analysis_mechanical`: keywords/priorities/constraints
 
-**NÃO use `Skill(pesquisa)` direto.** Use o wrapper:
+E deixa slots `[INFER_LLM]` em: `core_skills`, `candidate_local_skills`, `external_search_keywords`, `gaps_vs_team`, `confidence`.
+
+### 3.2 LLM completa slots semânticos
+
+Ler o draft + domain knowledge do cargo + briefing. Preencher cada slot conforme `*_instructions`:
+
+- `core_skills`: 5-8 skills universais do cargo com verbos de ação
+- `candidate_local_skills`: do `local_skills_inventory.with_descriptions`, identificar candidatas que cobrem ≥1 core_skill. **NÃO inventar** — só citar skills que estão no inventory.
+- `external_search_keywords`: 5-10 keywords (EN + PT-BR) pra alimentar fetch-* no Stage 4
+- `gaps_vs_team`: classificar cada core_skill como "já coberto" / "parcial" / "gap" comparando com agents existentes
+- `confidence`: HIGH/MEDIUM/LOW
+
+Salvar resultado completo em `.claude/rh-research/<slug>-<date>.scorecard.json` (com slots preenchidos).
+
+### 3.3 Apresentar pro fundador (HITL #2 — INVIOLÁVEL)
+
+Render do scorecard inferido + apresentar via `AskUserQuestion`:
+
+<LITERAL_DO_NOT_ADAPT>
+```yaml
+question: "Aprova esse scorecard inferido?"
+header: "Aprovação scorecard"
+multiSelect: false
+options:
+  - label: "Aprovar e seguir pra discovery"
+    description: "Stage 4 dispara as 4 buscas paralelas com as keywords inferidas."
+  - label: "Ajustar item específico"
+    description: "Você diz qual core skill / keyword / gap mudar. LLM atualiza e reapresenta."
+  - label: "Refazer scorecard"
+    description: "Volta ao 3.1 com novo prompt ou contexto."
+  - label: "Cancelar"
+    description: "Aborta contratação."
+```
+</LITERAL_DO_NOT_ADAPT>
+
+### 3.4 Persistir
+
+```json
+{"stages": {"3": {"status": "complete", "scorecard_path": ".claude/rh-research/<slug>-<date>.scorecard.json", "core_skills_count": <N>, "confidence": "HIGH|MEDIUM|LOW", "approved_at": "<now>"}}, "current_stage": 4}
+```
+
+---
+
+## Stage 4 — Discovery paralela
+
+Marcar `stages.4.status = "in_progress"`.
+
+Disparar **4 buscas em paralelo** com as keywords aprovadas no Stage 3:
+
+### 4.1 Local skills (já feito no Stage 3)
+
+`local_skills_inventory` do scorecard já tem todas as skills locais. Pra Stage 4, filtrar essa lista pelas keywords aprovadas + ranquear por correspondência ao `core_skills`.
+
+### 4.2 GitHub canonical (7 repos)
+
+```bash
+python3 $CLAUDE_PLUGIN_ROOT/scripts/fetch-external-skills.py \
+  --search "<top keyword>" --json > /tmp/rh-github-<slug>.json
+```
+
+(Roda 1x por keyword principal; cache local em `references/external-skills-cache.json`.)
+
+### 4.3 Registries comunitários (3 fontes)
+
+```bash
+python3 $CLAUDE_PLUGIN_ROOT/scripts/fetch-registries.py \
+  --from-cache --search "<top keyword>" --json > /tmp/rh-registries-<slug>.json
+```
+
+### 4.4 MCPs (locais + curated catalog)
+
+```bash
+python3 $CLAUDE_PLUGIN_ROOT/scripts/fetch-mcps.py \
+  --search "<keywords csv>" --json > /tmp/rh-mcps-<slug>.json
+```
+
+### 4.5 Aggregate via scorecard-filter
+
+```bash
+python3 $CLAUDE_PLUGIN_ROOT/scripts/scorecard-filter.py \
+  --scorecard-items "<core_skills csv>" --top 20 --json \
+  > .claude/rh-research/<slug>-<date>.discovery.json
+```
+
+### 4.6 Persistir
+
+```json
+{"stages": {"4": {"status": "complete", "discovery_path": "...", "candidates": {"local": <N>, "github": <N>, "registries": <N>, "mcps": <N>}}}, "current_stage": 5}
+```
+
+---
+
+## Stage 5 — Curadoria via TaskCreate (HITL #3 — INVIOLÁVEL)
+
+Marcar `stages.5.status = "in_progress"`.
+
+**Por que TaskCreate granular** (v5.5.0 do matriz, aprendizado HELENA 2026-05-08): AskUserQuestion em batch colapsa decisão. TaskCreate item-a-item força o fundador a ver cada candidate individualmente.
+
+### 5.1 Criar 1 task por candidate
+
+Para cada candidate (locais + externas + MCPs do Stage 4), criar `TaskCreate`:
+
+```
+TaskCreate({
+  subject: "[SKILL-LOCAL] landing-page-copywriter — coverage 67% — Tier alto",
+  description: "Skill em ~/.claude/skills/landing-page-copywriter. Cobre 'página de vendas' e 'long-form copy' do scorecard. Aprovar adiciona ao frontmatter skills: do agente."
+})
+```
+
+Prefixos obrigatórios (no `subject`):
+- `[SKILL-LOCAL]` — adicionar ao frontmatter `skills:` do agente
+- `[SKILL-EXTERNAL]` — clonar pra `~/.claude/skills/` + adicionar
+- `[MCP-EXISTING]` — adicionar ao `tools:` do agente
+- `[MCP-NEW]` — editar `~/.claude/.mcp.json` (confirmação dupla)
+- `[REFERENCE]` — salvar em `references/` do agente (futuro)
+
+### 5.2 Apresentar resumo (uma mensagem)
+
+```
+🎯 Criei {N} tasks de curadoria. Quebradas por categoria:
+
+  Skills locais:   {n_local}
+  Skills externas: {n_external}
+  MCPs novos:      {n_mcp_new}
+  MCPs existentes: {n_mcp_existing}
+
+Vai item-a-item. Pra cada uma:
+  • "aprova"  → eu adiciono ao agente
+  • "skip"    → marco como dispensado
+  • "adia"    → registro como sugestão pra depois
+
+Batch atalhos:
+  • "aprova tudo de local"
+  • "skipa tudo de mcp novo"
+
+Quando todas resolvidas, sigo pro Stage 6.
+```
+
+### 5.3 Regra de avanço
+
+NÃO avançar pro Stage 6 enquanto houver task `pending` da categoria SCORE-2 (`subject` começando com `[SKILL-` ou `[MCP-`).
+
+Cada task resolvida vira:
+- `completed` + ação técnica (adicionar ao frontmatter, clonar repo, etc)
+- `deleted` (status `cancelled` não suportado direto — usar deleted com nota)
+
+### 5.4 Persistir resultado
+
+Ao fim, escrever `.claude/rh-research/<slug>-<date>.curation.json`:
+
+```json
+{
+  "approved_skills_local": ["..."],
+  "approved_skills_external": ["..."],
+  "approved_mcps_existing": ["..."],
+  "approved_mcps_new": ["..."],
+  "skipped": ["..."]
+}
+```
+
+E rh-state.json:
+
+```json
+{"stages": {"5": {"status": "complete", "curation_path": "...", "approved_count": <N>, "skipped_count": <N>}}, "current_stage": 6}
+```
+
+---
+
+## Stage 6 — Gaps research (wrapper isolado + verifier)
+
+Marcar `stages.6.status = "in_progress"`.
+
+Apenas itens classificados como `gap` no scorecard alimentam pesquisa externa. Itens cobertos por skills aprovadas no Stage 5 NÃO são repesquisados.
+
+### 6.1 Montar query de gaps
+
+```bash
+GAPS=$(jq -r '.gaps[] | select(.status=="gap") | .name' .claude/rh-research/<slug>-<date>.scorecard.json | tr '\n' ',')
+cat > /tmp/rh-query-<slug>.txt <<EOF
+Pesquisa profunda sobre os seguintes gaps do scorecard de "{cargo}" no contexto "{contexto_operacional}", em 2025-2026:
+
+GAPS: $GAPS
+
+Retorne JSON conforme schema/gaps-research.json com: para_cada_gap (>=2 fontes Tier A/B, evidência prática, frameworks aplicáveis, anti-patterns específicos).
+
+Idioma: bilingue (EN + PT-BR). Citar fontes verificáveis.
+EOF
+```
+
+### 6.2 Wrapper isolado
 
 ```bash
 $CLAUDE_PLUGIN_ROOT/scripts/run-pesquisa.sh \
   --slug "<slug>" \
   --query-file /tmp/rh-query-<slug>.txt \
-  --output .claude/rh-research/<slug>-<date>.json
+  --output .claude/rh-research/<slug>-<date>.gaps.json
 ```
 
-**Resultados possíveis:**
+Se FAIL: regra 2 do `<INVIOLABLE>` aplica — aborte, não improvise.
 
-| Output | Significado | Ação |
-|---|---|---|
-| `OK <path>` | Wrapper rodou `/pesquisa` em subprocess isolado e o JSON foi escrito | Prosseguir 3.3 |
-| `FAIL claude CLI not available...` | Wrapper não pode delegar | **ABORTE.** Marcar `stages.3.status = aborted`, `abort_reason = "CLI indisponível — não posso improvisar"`. Avisar fundador. |
-| `FAIL output não é JSON válido` | `/pesquisa` rodou mas não respeitou schema | Tentar novamente (max 2x). Se persistir, abortar com mesma regra. |
-
-**Regra 2 do `<INVIOLABLE>` se aplica aqui:** se o wrapper falhar, **não rode `perplexity_search` direto** pra "resolver". Aborte.
-
-### 3.3 Validar schema do JSON
+### 6.3 Validar schema
 
 ```bash
-python3 $CLAUDE_PLUGIN_ROOT/scripts/validate-stage.py research .claude/rh-research/<slug>-<date>.json
+python3 $CLAUDE_PLUGIN_ROOT/scripts/validate-stage.py research .claude/rh-research/<slug>-<date>.gaps.json
 ```
 
-Se exit != 0: AskUserQuestion ao fundador:
+### 6.4 Verifier externo
 
-<LITERAL_DO_NOT_ADAPT>
-```yaml
-question: "A pesquisa não cumpriu o schema mínimo. Como prefere?"
-header: "Pesquisa fraca"
-multiSelect: false
-options:
-  - label: "Repetir pesquisa"
-    description: "Plugin tenta de novo (custa mais 30-60s)."
-  - label: "Refinar query"
-    description: "Você sugere o que adicionar/mudar na pesquisa, plugin refaz."
-  - label: "Cancelar"
-    description: "Aborta sem criar agente."
-```
-</LITERAL_DO_NOT_ADAPT>
-
-**Não há opção "Seguir mesmo assim"** — schema é hard requirement.
-
-### 3.4 Verifier externo (OBRIGATÓRIO)
+Via `Agent({subagent_type: Explore})` OU `claude -p` subprocess (quando Agent indisponível):
 
 ```
-Agent({
-  description: "RH Stage 3 verifier",
-  subagent_type: "Explore",
-  prompt: "Você é verifier INDEPENDENTE pra /rh:contratar Stage 3.
-
-  Read .claude/rh-research/<slug>-<date>.json.
-  Read $CLAUDE_PLUGIN_ROOT/skills/contratar/schema/research.json.
-
-  Audite e produza JSON em .claude/rh-research/<slug>-<date>.verifier.json:
-
-  {
-    \"verifier_model\": \"<seu modelo>\",
-    \"timestamp\": \"<ISO8601>\",
-    \"checklist\": [
-      {\"id\":\"C1\",\"check\":\"core_responsibilities >= 5 com verbos de ação\",\"status\":\"pass|fail\",\"evidence\":\"...\"},
-      {\"id\":\"C2\",\"check\":\"anti_patterns >= 3 concretos (não chavões)\",\"status\":\"...\",\"evidence\":\"...\"},
-      {\"id\":\"C3\",\"check\":\"fontes >= 2 com tier A/B em domínios distintos\",\"status\":\"...\",\"evidence\":\"...\"},
-      {\"id\":\"C4\",\"check\":\"CRAAP de cada fonte tem evidence textual (>= 20 chars, não 'N/A')\",\"status\":\"...\",\"evidence\":\"...\"},
-      {\"id\":\"C5\",\"check\":\"date == today (<date>)\",\"status\":\"...\",\"evidence\":\"...\"}
-    ],
-    \"verdict\": \"pass|fail\",
-    \"required_fixes\": [\"...\"]
-  }
-
-  Output APENAS o JSON acima escrito via Write em .claude/rh-research/<slug>-<date>.verifier.json. Não escreva nada na conversa."
-})
+Você é verifier INDEPENDENTE. Read-only audit do JSON contra schema. Checklist C1-C5 conforme schema/research.json. Output APENAS JSON via Write em .claude/rh-research/<slug>-<date>.verifier.json.
 ```
 
-Após verifier:
-- Ler `.claude/rh-research/<slug>-<date>.verifier.json`
-- Se `verdict == "fail"`: mostrar `required_fixes` ao fundador, oferecer "Repetir pesquisa" ou "Cancelar"
-- Se `verdict == "pass"`: prosseguir
-
-### 3.5 Persistir resultado no rh-state.json
+### 6.5 Persistir
 
 ```json
-{
-  "stages": {
-    "3": {
-      "status": "complete",
-      "completed_at": "<now>",
-      "research_path": ".claude/rh-research/<slug>-<date>.json",
-      "verifier_report_path": ".claude/rh-research/<slug>-<date>.verifier.json",
-      "verifier_verdict": "pass",
-      "fontes_independentes_count": <int>
-    }
-  },
-  "current_stage": 4
-}
-```
-
-### 3.6 Anunciar
-
-```
-✅ Pesquisa validada por verifier independente. Montando o scorecard.
+{"stages": {"6": {"status": "complete", "gaps_path": "...", "verifier_path": "...", "verifier_verdict": "pass"}}, "current_stage": 7}
 ```
 
 ---
 
-## Stage 4 — Scorecard
+## Stage 7 — Criação do agente (HITL #4 — ênfase + aprovação)
 
-**Marcar `stages.4.status = "in_progress"`.**
+Marcar `stages.7.status = "in_progress"`.
 
-### 4.1 Montar scorecard
-
-Aplicar `references/scorecard-format.md §1` lendo `stages.3.research_path` do rh-state.json.
-
-### 4.2 Anti-patterns
-
-Aplicar `references/scorecard-format.md §4`. Se anti-pattern detectado, corrigir via AskUserQuestion antes de apresentar.
-
-### 4.3 Apresentar visual ao fundador
-
-Render do scorecard. **Nada escondido.**
-
-### 4.4 Aprovar / Ajustar / Cancelar
+### 7.1 Pergunta de ênfase (HITL #4 — INVIOLÁVEL)
 
 <LITERAL_DO_NOT_ADAPT>
 ```yaml
-question: "Esse scorecard vira o agente {slug}. Aprova?"
-header: "Aprovação"
+question: "Tem algo que esse cargo deve priorizar ACIMA DE TUDO? Vira regra inviolável no SKILL.md final."
+header: "Ênfase"
 multiSelect: false
 options:
-  - label: "Aprovar e criar agente"
-    description: "Plugin escreve .claude/agents/{slug}.md agora."
-  - label: "Ajustar uma seção"
-    description: "Você diz qual seção e o que mudar. Plugin atualiza e reapresenta."
-  - label: "Cancelar"
-    description: "Aborta. Sub-pergunta: refazer pesquisa do zero ou descartar tudo?"
+  - label: "Não, equilibrado"
+    description: "Sem regra inviolável extra. Agente segue scorecard padrão."
+  - label: "Sim, vou descrever"
+    description: "Você digita uma frase curta. Vai pro topo do agente como 'REGRA INVIOLÁVEL #1'."
 ```
 </LITERAL_DO_NOT_ADAPT>
 
-Loop de ajuste: máx 5 iterações.
+### 7.2 Montar conteúdo do `.md`
 
-### 4.5 Persistir aprovação no rh-state.json
+Aplicar `references/scorecard-format.md §2`. Skills do frontmatter vêm de `curation.approved_skills_local` (NÃO da pesquisa). MCPs viram entradas em `tools:`.
 
-Só se aluno escolheu "Aprovar":
-
-```json
-{
-  "stages": {
-    "4": {
-      "status": "complete",
-      "completed_at": "<now>",
-      "approved_at": "<now>",
-      "scorecard_hash": "sha256:<hash do scorecard final>"
-    }
-  },
-  "current_stage": 5
-}
-```
-
-`scorecard_hash`: `echo -n "<conteudo>" | shasum -a 256 | awk '{print "sha256:"$1}'`
-
----
-
-## Stage 5 — Criação do agente
-
-**Marcar `stages.5.status = "in_progress"`.**
-
-### 5.1 Montar conteúdo do `.md`
-
-Aplicar `references/scorecard-format.md §2`. Ler campos do `stages.3.research_path` e `stages.4.scorecard_hash`.
-
-### 5.2 `Write` em `.claude/agents/<slug>.md`
+### 7.3 Write em `.claude/agents/<slug>.md`
 
 ```
 Write(file_path=".claude/agents/<slug>.md", content=<conteudo>)
 ```
 
-**Importante:** o hook `PreToolUse` em Write vai ler `.claude/rh-state.json` e bloquear se Stages 3 ou 4 não estiverem complete/approved. Se você ver `BLOCKED:` no stderr:
+**Hook PreToolUse valida** rh-state.json:
+- Stage 3 complete + approved_at
+- Stage 5 complete + (approved_count + skipped_count > 0)
+- Stage 6 complete + verifier_verdict=pass
 
-- **Não** tente reescrever path
-- **Não** tente desabilitar hook
-- **Volte** ao stage que falhou (a mensagem do hook diz qual)
+Se hook bloqueia: volte ao stage que falhou (mensagem do hook diz qual).
 
-### 5.3 Persistir no rh-state.json
+### 7.4 Persistir
 
 ```json
-{
-  "stages": {
-    "5": {
-      "status": "complete",
-      "completed_at": "<now>"
-    }
-  },
-  "current_stage": 6
-}
-```
-
-### 5.4 Confirmar criação
-
-```
-✅ Agente criado: .claude/agents/<slug>.md
-
-  📌 Frontmatter: name=<slug>, skills=<lista>, tools=<lista>
-  📅 Pesquisado em <date> · Verifier verdict: pass
-  📁 Trilha auditável: .claude/rh-state.json + .claude/rh-research/<slug>-<date>.json
-
-  Pra testar: @<slug> <tarefa de exemplo>
+{"stages": {"7": {"status": "complete", "completed_at": "<now>"}}, "current_stage": 8}
 ```
 
 ---
 
-## Stage 6 — Squad Workflow (opcional)
+## Stage 8 — Squad workflow (opcional)
 
-Mantém-se igual à v0.1.0 — ler `references/claudemd-merge.md`.
-
-Após Stage 6 (ou pulado se `agent_count < 3`):
-
-```json
-{
-  "stages": {
-    "6": {"status": "complete" ou "skipped"}
-  }
-}
-```
+Mantém-se igual à v0.2.0. Conta agentes via `grep -l "^name:" .claude/agents/*.md`. Se ≥ 3, oferecer registrar workflow no CLAUDE.md via `references/claudemd-merge.md`.
 
 ---
 
-## Telemetria de violação
+## Telemetria
 
-Se durante a sessão você vir `BLOCKED:` ou tiver que abortar um stage, o hook M3 já escreveu em `.claude/rh-violations.log`. Não delete esse log — é a evidência que permite a v0.3.0 endurecer mais ainda os pontos onde a v0.2.0 ainda deixa brecha.
+`.claude/rh-violations.log` registra cada Write bloqueado pelo hook. Não deletar — evidência pra v0.4.0 endurecer mais.
+
+## Comparação v0.2.0 → v0.3.0
+
+| | v0.2.0 | v0.3.0 |
+|---|---|---|
+| Stages | 6 | 8 |
+| Skills do frontmatter | LLM da `/pesquisa` chuta | **Curadoria do inventário real via TaskCreate** |
+| Descoberta de skills externas | ❌ | ✅ (GitHub canonical + 3 registries) |
+| MCPs | ❌ | ✅ (locais + curated catalog) |
+| Pesquisa externa | scorecard inteiro | **Apenas gaps não cobertos** |
+| HITLs invioláveis | 2 | 5 |
+| Scripts Python | 2 (validate, wrapper) | **6** (inference, 3 fetchers, filter, validate, wrapper) |

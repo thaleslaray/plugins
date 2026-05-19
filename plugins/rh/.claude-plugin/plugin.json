@@ -1,7 +1,7 @@
 {
   "name": "rh",
-  "version": "0.2.0",
-  "description": "RH automatizado pro Claude Code. /rh:contratar [cargo] pesquisa o mercado real do cargo, gera scorecard estruturado validado pelo fundador, e cria o agente em .claude/agents/ do projeto. A partir da v0.2.0, state machine em disco + hook PreToolUse + verifier externo impedem mecanicamente que o LLM pule etapas — falha do v0.1.0 documentada no CHANGELOG.",
+  "version": "0.3.0",
+  "description": "RH automatizado scorecard-first. /rh:contratar infere scorecard cruzando cargo + .claude/agents/ + inventário local de skills (~/.claude/skills/ + plugin caches) + prompt do fundador, descobre candidatos em paralelo (GitHub canonical 7 repos + 3 registries comunitários + MCPs), curadoria item-a-item via TaskCreate, pesquisa externa SÓ nos gaps via /pesquisa em subprocess + verifier independente. State machine em disco + hook PreToolUse + 5 HITLs invioláveis tornam desvio mecanicamente impossível. Adaptado do /matriz:contratar 5.5.0 pra projeto qualquer (sem brand/, sem company.md, sem employees.json).",
   "author": {
     "name": "Thales Laray"
   },
