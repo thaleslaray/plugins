@@ -4,6 +4,37 @@ Formato [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), versionamen
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-05-19
+
+### Added
+- **`scripts/fetch-skillssh.py`** — 5ª fonte de discovery (Stage 4.4). Hit direto na API `https://www.skills.sh/api/search?q=KEYWORD`. Cada skill retorna `installs` (social proof real, não só stars). Suporta `--keyword`, `--keywords`, `--keywords-file`, `--min-installs`, `--top`.
+- **`references/scoring-rubric.md`** — rubrica de scoring 0–100 (cov 40% + qual 35% + sp 25% + editorial overrides) usada no novo Stage 5.0.
+- **Stage 5.0 — Pre-curação com score + bucket + recomendação** (HITL #3 reescrito). Fetch SKILL.md de todos candidatos em paralelo, aplica rubrica, agrupa em 4 buckets (🟢 ESSENCIAL ≥65 / 🟡 RECOMENDO 45–64 / 🟠 PULAR-overlap / 🔴 PULAR-fraca), apresenta tabela markdown + recomendação final via AskUserQuestion ÚNICA. TaskCreate granular vira fallback apenas se fundador pedir "ajustar".
+- **Stage 7.0 — HITL #5 escopo do agente** (global vs projeto). Decisão persiste em `state.decisions.agent_scope`. Stages 7.3 e 7.4 leem desse campo.
+- **Stage 7.4 — HITL #6 slash-command alias**. Toda contratação termina criando `commands/{shortname}.md` que dispara o subagent via `Task`. Validação de colisão antes do Write. Escopo casa com `agent_scope`.
+- **Verifier order obrigatória** (Stage 6.4): `Agent({subagent_type: "Explore"})` PRIMEIRO (subscription, custo zero), `claude -p` apenas fallback quando Agent falha 2x (consome API).
+
+### Changed
+- **`<INVIOLABLE>` regra #4:** 5 → **7 HITLs invioláveis** (briefing, scorecard, **recomendação curada**, ênfase, **escopo**, alias, aprovação final).
+- **`<INVIOLABLE>` regra #5:** verifier externo agora especifica ORDEM (Agent primeiro, claude -p fallback).
+- **Stage 4.2:** doc warning explícito — matcher do `fetch-external-skills.py` é literal; rodar 1 chamada por keyword individual (anti-pattern documentado).
+- **Stage 7.3:** preservar campos críticos (`approved_at`, `verifier_verdict`) ao re-escrever rh-state.json. Bug recorrente documentado.
+- **plugin.json description:** menciona skills.sh + 7 HITLs + verifier order.
+
+### Why
+Dogfood 2026-05-19 (após v0.3.x) acumulou 9 aprendizados não-codificados:
+1. **Pre-análise ausente** — Stage 5 jogava 30+ tasks crus pro fundador; ele não tinha como julgar sem ler cada SKILL.md
+2. **Rubrica de scoring improvisada** — sem doc, próxima contratação re-improvisa
+3. **Escopo global vs projeto** — sem pergunta explícita; resultado: skills global mas agente projeto sem o fundador escolher
+4. **`claude -p` queimou API** quando subscription estava disponível
+5. **`openclaw/skills` é repo fantasma** (404) — referenciado nas docs do matriz herdadas mas inexistente
+6. **`fetch-external-skills.py` matcher literal** retornava vazio com query composta
+7. **State.json rewrites perdiam `approved_at`** — hook bloqueia
+8. **Realkimbarrett pattern** (SKILL.md curtos mas tight) score baixo — rubrica precisa de override editorial
+9. **Slash-command alias ausente** (já fechado em v0.3.2, agora reformalizado em v0.4.0)
+
+A v0.4.0 codifica todos os 9 — pipeline reproduzível sem improvisar.
+
 ## [0.3.0] - 2026-05-19
 
 ### Added

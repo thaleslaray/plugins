@@ -35,9 +35,9 @@ Esta skill é **self-enforcing**. Cinco regras mecânicas:
 
 3. **Blocos `<LITERAL_DO_NOT_ADAPT>` são verbatim.** Opções de AskUserQuestion marcadas são copiadas literalmente. Adaptar = violação.
 
-4. **5 HITLs inviolável.** Mesmo em modo automático, 5 pontos exigem `AskUserQuestion` real (não pode auto-responder): briefing, aprovação do scorecard, curadoria item-a-item (TaskCreate), ênfase, aprovação final do agente.
+4. **7 HITLs inviolável** (v0.4.0). Mesmo em modo automático: briefing (3 perguntas), aprovação do scorecard, **aprovação da recomendação curada (Stage 5.0, NÃO item-a-item — apresenta tabela com scores e fundador aprova bloco)**, ênfase do agente, **escopo do agente (global vs projeto)**, slash-command alias, aprovação final.
 
-5. **Confiança HIGH exige verifier externo.** Stage 6 só pode marcar `verifier_verdict: pass` quando `Agent({subagent_type: Explore})` ou `claude -p` subprocess independente valida o JSON. Sem verifier rodado, máximo é MÉDIA.
+5. **Confiança HIGH exige verifier externo.** Stage 6 só pode marcar `verifier_verdict: pass` quando verifier independente valida o JSON. **Ordem obrigatória:** `Agent({subagent_type: Explore})` primeiro (subscription, custo zero). `claude -p` apenas como fallback quando Agent falha 2x (consome API). Sem verifier rodado, máximo é MÉDIA.
 
 </INVIOLABLE>
 
@@ -277,11 +277,17 @@ Disparar **4 buscas em paralelo** com as keywords aprovadas no Stage 3:
 ### 4.2 GitHub canonical (7 repos)
 
 ```bash
-python3 $CLAUDE_PLUGIN_ROOT/scripts/fetch-external-skills.py \
-  --search "<top keyword>" --json > /tmp/rh-github-<slug>.json
+# Matcher é LITERAL — query composta ("launch copywriting") frequentemente
+# retorna vazio. Rodar 1 chamada por keyword individual.
+for kw in copywriting launch landing email direct-response; do
+  python3 $CLAUDE_PLUGIN_ROOT/scripts/fetch-external-skills.py \
+    --search "$kw" --json >> /tmp/rh-github-<slug>.ndjson
+done
 ```
 
-(Roda 1x por keyword principal; cache local em `references/external-skills-cache.json`.)
+Cache local em `references/external-skills-cache.json` (285 skills em 7 repos canônicos).
+
+**Anti-pattern:** rodar uma só vez com keyword composta e declarar "sem resultados".
 
 ### 4.3 Registries comunitários (3 fontes)
 
@@ -290,14 +296,24 @@ python3 $CLAUDE_PLUGIN_ROOT/scripts/fetch-registries.py \
   --from-cache --search "<top keyword>" --json > /tmp/rh-registries-<slug>.json
 ```
 
-### 4.4 MCPs (locais + curated catalog)
+### 4.4 skills.sh (API com install counts — OBRIGATÓRIO)
+
+```bash
+python3 $CLAUDE_PLUGIN_ROOT/scripts/fetch-skillssh.py \
+  --keywords "<keywords csv>" --min-installs 100 --json \
+  > /tmp/rh-skillssh-<slug>.json
+```
+
+Fonte com install counts reais (não só stars). Endpoint estável `https://www.skills.sh/api/search?q=KEYWORD`. Cobre repos NÃO indexados no cache canônico. **Sempre rodar** — install counts são input crítico pro scoring do Stage 5.0.
+
+### 4.6 MCPs (locais + curated catalog)
 
 ```bash
 python3 $CLAUDE_PLUGIN_ROOT/scripts/fetch-mcps.py \
   --search "<keywords csv>" --json > /tmp/rh-mcps-<slug>.json
 ```
 
-### 4.5 Aggregate via scorecard-filter
+### 4.7 Aggregate via scorecard-filter
 
 ```bash
 python3 $CLAUDE_PLUGIN_ROOT/scripts/scorecard-filter.py \
@@ -305,10 +321,10 @@ python3 $CLAUDE_PLUGIN_ROOT/scripts/scorecard-filter.py \
   > .claude/rh-research/<slug>-<date>.discovery.json
 ```
 
-### 4.6 Persistir
+### 4.8 Persistir
 
 ```json
-{"stages": {"4": {"status": "complete", "discovery_path": "...", "candidates": {"local": <N>, "github": <N>, "registries": <N>, "mcps": <N>}}}, "current_stage": 5}
+{"stages": {"4": {"status": "complete", "discovery_path": "...", "candidates": {"local": <N>, "github": <N>, "registries": <N>, "skillssh": <N>, "mcps": <N>}}}, "current_stage": 5}
 ```
 
 ---
@@ -317,9 +333,52 @@ python3 $CLAUDE_PLUGIN_ROOT/scripts/scorecard-filter.py \
 
 Marcar `stages.5.status = "in_progress"`.
 
-**Por que TaskCreate granular** (v5.5.0 do matriz, aprendizado HELENA 2026-05-08): AskUserQuestion em batch colapsa decisão. TaskCreate item-a-item força o fundador a ver cada candidate individualmente.
+**v0.4.0 atualizou o modelo:** TaskCreate item-a-item gerava decision fatigue quando havia 30+ candidatos. Sem pre-análise, o fundador não tem como julgar `mechanism-builder` vs `dan-kennedy-copy` sem ler ambos os SKILL.md. A v0.4.0 adiciona **Stage 5.0 — score + recomendação** ANTES do TaskCreate. Tasks ficam como tooling de execução, não substituto pra análise.
 
-### 5.1 Criar 1 task por candidate
+### 5.0 Pre-curação — score + bucket + recomendação (HITL #3 — OBRIGATÓRIO)
+
+Carregar sob demanda: `references/scoring-rubric.md`.
+
+Pipeline:
+
+1. **Fetch SKILL.md de todos os candidates em paralelo** (locais via `cp`, externas via `gh api repos/.../contents/.../SKILL.md` com timeout 20s). Salvar em `/tmp/rh-scoring/md/{id}.md`.
+
+2. **Aplicar rubrica** (cov 40% + qual 35% + sp 25%) → score 0–100 por candidato. Detalhes em `references/scoring-rubric.md`. Persistir em `/tmp/rh-scoring/scores.json`.
+
+3. **Bucket:** 🟢 ESSENCIAL (≥65) / 🟡 RECOMENDO (45–64) / 🟠 PULAR-overlap (25–44) / 🔴 PULAR-fraca (<25).
+
+4. **Editorial overrides** (selo Anthropic, gap único, autor canônico) — registrar em curation.json com campo `override`.
+
+5. **Resolver overlaps:** quando 2+ skills cobrem o mesmo core_skill com score ≥ 45, manter a maior; marcar perdedoras como `PULAR (overlap com X, score Y)`.
+
+6. **Apresentar tabela markdown** agrupada por bucket + recomendação final ("aprovar essas N skills") via AskUserQuestion ÚNICA:
+
+<LITERAL_DO_NOT_ADAPT>
+```yaml
+question: "Aprova essa recomendação de {N} skills?"
+header: "Aprovação curadoria"
+multiSelect: false
+options:
+  - label: "Aprovar lista como está"
+    description: "Sigo com as {N} skills recomendadas. Skip tudo abaixo do threshold."
+  - label: "Ajustar — incluir/tirar itens"
+    description: "Você diz o que adicionar do bucket PULAR ou tirar do RECOMENDO."
+  - label: "Refazer análise"
+    description: "Volta ao Stage 4 — discovery insuficiente."
+  - label: "Cancelar"
+    description: "Aborta contratação."
+```
+</LITERAL_DO_NOT_ADAPT>
+
+Se aprovado: pular pra 5.4 (persistir). TaskCreate granular vira batch de `[completed]` pras aprovadas + `[deleted]` pras puladas. Sem item-a-item.
+
+Se "ajustar": apresentar perguntas pontuais por skill divergente (até 5). Re-apresentar tabela ajustada.
+
+**Anti-pattern (regra mecânica):** apresentar lista crua de candidatos via TaskCreate SEM aplicar a rubrica antes. Foi o problema da v0.3.x — fundador recebia 38 tasks sem score e não conseguia julgar.
+
+### 5.1 TaskCreate granular (apenas se HITL #3 for "ajustar")
+
+Quando o fundador escolhe ajustar, criar `TaskCreate` apenas pras candidatas em disputa (até 10 tasks), não pra todas.
 
 Para cada candidate (locais + externas + MCPs do Stage 4), criar `TaskCreate`:
 
@@ -427,12 +486,19 @@ Se FAIL: regra 2 do `<INVIOLABLE>` aplica — aborte, não improvise.
 python3 $CLAUDE_PLUGIN_ROOT/scripts/validate-stage.py research .claude/rh-research/<slug>-<date>.gaps.json
 ```
 
-### 6.4 Verifier externo
+### 6.4 Verifier externo — PREFER Agent(Explore), fallback APENAS se falhar
 
-Via `Agent({subagent_type: Explore})` OU `claude -p` subprocess (quando Agent indisponível):
+Ordem **obrigatória** (regra v0.4.0):
+
+1. **Primeira tentativa:** `Agent({subagent_type: "Explore"})` — usa a MESMA subscription/quota da sessão atual. Custo zero adicional.
+2. **Fallback APENAS se Agent retorna "Prompt is too long" OU falha 2x:** `claude -p` subprocess. Este consome API (cobra por token) se `ANTHROPIC_API_KEY` está set.
+
+Anti-pattern: pular pro `claude -p` direto em sessão com subscription — queima dinheiro sem necessidade.
+
+Prompt minimal pro Agent(Explore) — manter curto pra evitar "Prompt is too long":
 
 ```
-Você é verifier INDEPENDENTE. Read-only audit do JSON contra schema. Checklist C1-C5 conforme schema/research.json. Output APENAS JSON via Write em .claude/rh-research/<slug>-<date>.verifier.json.
+Verifier independente, read-only. Leia os 3 JSON em /tmp/.../rh-research/ (scorecard, curation, gaps). Valide cobertura, gaps reais, mitigations, escopo, ornamentos. Escreva verifier.json no mesmo path. Seja crítico.
 ```
 
 ### 6.5 Persistir
@@ -443,9 +509,33 @@ Você é verifier INDEPENDENTE. Read-only audit do JSON contra schema. Checklist
 
 ---
 
-## Stage 7 — Criação do agente (HITL #4 — ênfase + aprovação)
+## Stage 7 — Criação do agente (HITL #4 ênfase + #5 escopo + #6 alias)
 
 Marcar `stages.7.status = "in_progress"`.
+
+### 7.0 Pergunta de escopo (HITL #5 — INVIOLÁVEL)
+
+Onde o agente vai morar — global (reutilizável em todos projetos) ou projeto (sob medida pra esta pasta). Decisão afeta também onde o slash-command alias (7.4) é escrito.
+
+Regra geral (apresentar ao fundador se indeciso):
+- **Skills → default global** (conhecimento é reutilizável)
+- **Agentes → default projeto** (identidade é contextual)
+- Exceções: agentes utilitários sem opinião de negócio (code-reviewer, commit-writer) → global
+
+<LITERAL_DO_NOT_ADAPT>
+```yaml
+question: "Onde o agente {slug} deve ficar instalado?"
+header: "Escopo do agente"
+multiSelect: false
+options:
+  - label: "Projeto (.claude/agents/ daqui)"
+    description: "Só visível neste projeto. Padrão recomendado pra agentes específicos do negócio/cliente."
+  - label: "Global (~/.claude/agents/)"
+    description: "Visível em todos seus projetos. Use só se o agente é genérico/reutilizável sem contexto de projeto."
+```
+</LITERAL_DO_NOT_ADAPT>
+
+Persistir em `state.decisions.agent_scope`. Stage 7.3 e 7.4 leem desse campo.
 
 ### 7.1 Pergunta de ênfase (HITL #4 — INVIOLÁVEL)
 
@@ -466,10 +556,14 @@ options:
 
 Aplicar `references/scorecard-format.md §2`. Skills do frontmatter vêm de `curation.approved_skills_local` (NÃO da pesquisa). MCPs viram entradas em `tools:`.
 
-### 7.3 Write em `.claude/agents/<slug>.md`
+### 7.3 Write do agente
+
+Path baseado em `state.decisions.agent_scope` (do 7.0):
+- `agent_scope = "projeto"` → `.claude/agents/<slug>.md`
+- `agent_scope = "global"` → `~/.claude/agents/<slug>.md`
 
 ```
-Write(file_path=".claude/agents/<slug>.md", content=<conteudo>)
+Write(file_path="<path resolvido>", content=<conteudo>)
 ```
 
 **Hook PreToolUse valida** rh-state.json:
@@ -479,10 +573,56 @@ Write(file_path=".claude/agents/<slug>.md", content=<conteudo>)
 
 Se hook bloqueia: volte ao stage que falhou (mensagem do hook diz qual).
 
-### 7.4 Persistir
+**Cuidado com state updates:** ao re-escrever rh-state.json em qualquer stage, preservar campos críticos (`approved_at` do Stage 3, `verifier_verdict` do Stage 6). Hook valida esses campos. Bug recorrente: reescrever state.json sem ler antes perde campos e bloqueia o pipeline.
+
+### 7.4 Slash-command alias (HITL #6 — INVIOLÁVEL)
+
+Agente sem alias é agente que ninguém invoca. Toda contratação termina criando um `/{shortname} <briefing>` que dispara o subagent direto.
+
+<LITERAL_DO_NOT_ADAPT>
+```yaml
+question: "Qual nome de slash-command pro atalho do agente {slug}?"
+header: "Atalho"
+multiSelect: false
+options:
+  - label: "/{primeira-palavra-do-slug}"
+    description: "Curto. Risco de colisão se você contratar variações depois."
+  - label: "/{slug-inteiro}"
+    description: "Sem colisão. Mais longo de digitar."
+  - label: "/{abreviação custom}"
+    description: "Você digita o nome (texto livre)."
+  - label: "Pular — sem atalho"
+    description: "Agente acessível só via Task explícito ou linguagem natural."
+```
+</LITERAL_DO_NOT_ADAPT>
+
+Antes do Write, validar colisão:
+
+```bash
+SHORTNAME="<resposta>"
+TARGET_DIR="$([ "$AGENT_SCOPE" = "global" ] && echo "$HOME/.claude/commands" || echo "./.claude/commands")"
+[ -f "$TARGET_DIR/$SHORTNAME.md" ] && echo "COLLISION" || echo "FREE"
+```
+
+Se COLLISION → reapresentar com aviso. Se FREE → escrever:
+
+```markdown
+---
+description: Atalho pro subagent {slug}. Briefing via $ARGUMENTS.
+argument-hint: "<briefing do lançamento>"
+---
+
+Dispatch o subagent `{slug}` com o briefing:
+
+Task({subagent_type: "{slug}", prompt: "$ARGUMENTS"})
+```
+
+Escopo do `commands/` casa com `agent_scope` (mesmo path semântico que o agente).
+
+### 7.5 Persistir
 
 ```json
-{"stages": {"7": {"status": "complete", "completed_at": "<now>"}}, "current_stage": 8}
+{"stages": {"7": {"status": "complete", "agent_path": "...", "alias_path": "...", "shortname": "/{shortname}", "completed_at": "<now>"}}, "current_stage": 8}
 ```
 
 ---

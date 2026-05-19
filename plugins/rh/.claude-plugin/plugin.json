@@ -1,7 +1,7 @@
 {
   "name": "rh",
-  "version": "0.3.0",
-  "description": "RH automatizado scorecard-first. /rh:contratar infere scorecard cruzando cargo + .claude/agents/ + inventário local de skills (~/.claude/skills/ + plugin caches) + prompt do fundador, descobre candidatos em paralelo (GitHub canonical 7 repos + 3 registries comunitários + MCPs), curadoria item-a-item via TaskCreate, pesquisa externa SÓ nos gaps via /pesquisa em subprocess + verifier independente. State machine em disco + hook PreToolUse + 5 HITLs invioláveis tornam desvio mecanicamente impossível. Adaptado do /matriz:contratar 5.5.0 pra projeto qualquer (sem brand/, sem company.md, sem employees.json).",
+  "version": "0.4.0",
+  "description": "RH automatizado scorecard-first. /rh:contratar infere scorecard cruzando cargo + .claude/agents/ + inventário local + prompt, descobre candidatos em paralelo (GitHub canonical + registries + skills.sh com install counts + MCPs), pre-curação com rubrica scoring + recomendação ÚNICA ao fundador, pesquisa externa SÓ nos gaps via Agent(Explore) primeiro (fallback claude -p), cria agente + slash-command alias. State machine + hook PreToolUse + 7 HITLs invioláveis tornam desvio mecanicamente impossível. Adaptado do /matriz:contratar 5.5.0 pra projeto qualquer.",
   "author": {
     "name": "Thales Laray"
   },
