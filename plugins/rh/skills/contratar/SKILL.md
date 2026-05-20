@@ -625,6 +625,24 @@ Escopo do `commands/` casa com `agent_scope` (mesmo path semântico que o agente
 {"stages": {"7": {"status": "complete", "agent_path": "...", "alias_path": "...", "shortname": "/{shortname}", "completed_at": "<now>"}}, "current_stage": 8}
 ```
 
+### 7.6 Aviso de reload (OBRIGATÓRIO)
+
+O `Task` tool monta a lista de subagents UMA vez no início da sessão — não re-escaneia `~/.claude/agents/` nem `.claude/agents/` durante a sessão. Logo, o agente recém-criado **não é invocável até reload**, mesmo com o arquivo no disco. (O `Skill` tool revalida dinâmico, então o slash-command alias aparece na hora — mas o Task por trás dele falha com "Agent type não encontrado".)
+
+Toda contratação DEVE terminar com este aviso ao fundador (verbatim, adaptando o shortname):
+
+```
+✅ Agente criado. Pra ele ficar invocável, recarregue os plugins:
+
+   /reload-plugins      (ou reinicie a sessão / Cmd+R)
+
+Depois: /{shortname} <briefing>   — ou Task({subagent_type: "{slug}", ...})
+
+Sem reload, o Task não enxerga o agente novo (lista de subagents é montada no início da sessão).
+```
+
+Não pular esse aviso — sem ele o fundador acha que a contratação falhou quando o primeiro `/{shortname}` der "Agent type not found".
+
 ---
 
 ## Stage 8 — Squad workflow (opcional)

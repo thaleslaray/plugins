@@ -24,7 +24,7 @@ Pra MCPs, depois do install rode `/<nome>:configure` pra entrar com as credencia
 | [`clint`](./plugins/clint) | MCP | sales | 0.4.0 | MCP server for the Clint CRM API (Brazilian) — 46 endpoints, FastMCP + Code Mode Source: [`clint-mcp`](https://github.com/thaleslaray/clint-mcp). |
 | [`hotmart`](./plugins/hotmart) | MCP | ecommerce | 0.4.1 | Hotmart API MCP server — sales, subscriptions, club, products, coupons, tickets, and negotiation, auto-generated from the official OpenAPI spec Source: [`hotmart-mcp`](https://github.com/thaleslaray/hotmart-mcp). |
 | [`pesquisa`](./plugins/pesquisa) | Skill | produtividade | 0.1.0 | Pesquisa profunda em funil multi-nível com fontes verificadas |
-| [`rh`](./plugins/rh) | Skill | produtividade | 0.4.0 | RH automatizado scorecard-first. `/rh:contratar` infere scorecard cruzando cargo + agentes existentes + inventário local + prompt, descobre candidatos em paralelo (GitHub + skills.sh com install counts + MCPs), pre-curação via rubrica de scoring + recomendação única ao fundador, pesquisa externa só nos gaps via Agent(Explore) + verifier independente, cria agente + slash-command alias. 7 HITLs invioláveis + hook PreToolUse. |
+| [`rh`](./plugins/rh) | Skill | produtividade | 0.4.1 | RH automatizado scorecard-first. `/rh:contratar` infere scorecard cruzando cargo + agentes existentes + inventário local + prompt, descobre candidatos em paralelo (GitHub + skills.sh com install counts + MCPs), pre-curação via rubrica de scoring + recomendação única ao fundador, pesquisa externa só nos gaps via Agent(Explore) + verifier independente, cria agente + slash-command alias. 7 HITLs invioláveis + hook PreToolUse. |
 
 <!-- PLUGINS_TABLE_END -->
 

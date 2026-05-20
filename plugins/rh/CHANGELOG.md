@@ -4,6 +4,14 @@ Formato [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), versionamen
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-05-19
+
+### Added
+- **Stage 7.6 — Aviso de reload (obrigatório)**: toda contratação termina avisando o fundador pra rodar `/reload-plugins` (ou reiniciar a sessão) antes de invocar o agente. O `Task` tool monta a lista de subagents no início da sessão e não re-escaneia durante; sem reload, `/{shortname}` falha com "Agent type not found" mesmo com o arquivo no disco.
+
+### Why
+Dogfood 2026-05-19 (teste real do agente `copywriter` recém-criado): o slash-command `/lancamento` apareceu imediatamente (Skill tool revalida dinâmico), mas o `Task({subagent_type: "copywriter"})` por trás dele falhou com "Agent type 'copywriter' not found" — a lista de subagents do Task estava congelada do início da sessão. Após `/reload-plugins` (44 agents recarregados), funcionou end-to-end. Sem o aviso, o fundador interpreta como falha da contratação.
+
 ## [0.4.0] - 2026-05-19
 
 ### Added
