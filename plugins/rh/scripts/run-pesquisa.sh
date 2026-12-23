@@ -55,10 +55,10 @@ fi
 
 QUERY=$(cat "$QUERY_FILE")
 
-PROMPT="/pesquisa -f ${QUERY}
+PROMPT="/pesquisa -fa ${QUERY}
 
 DIRETIVA INVIOLÁVEL DE OUTPUT (rh-wrapper v0.2.0):
-Quando terminar o funil completo, escreva APENAS o JSON do schema research.json em ${OUTPUT}. Não imprima markdown na conversa, não peça follow-up. Schema obrigatório:
+Quando terminar o funil completo, responda APENAS com o JSON do schema research.json. Não grave arquivo (o wrapper grava), não peça follow-up. Schema obrigatório:
 
 {
   \"cargo\": \"${SLUG}\",
@@ -72,22 +72,38 @@ Quando terminar o funil completo, escreva APENAS o JSON do schema research.json 
   \"fontes\": [<min 2, com tier A/B em domínios distintos, cada uma com {url, domain, tier, craap:{c,r,a1,a2,p,evidence}, evidence}>]
 }
 
-Se o funil não conseguir cumprir os mínimos, escreva o JSON ainda assim mas marque os campos faltantes literalmente como \"INSUFICIENTE: <razão>\" — o verifier vai rejeitar e o aluno decide se segue ou refaz."
+Se o funil não conseguir cumprir os mínimos, responda o JSON ainda assim mas marque os campos faltantes literalmente como \"INSUFICIENTE: <razão>\" — o verifier vai rejeitar e o aluno decide se segue ou refaz."
 
-if ! claude -p "$PROMPT" --output-format text --dangerously-skip-permissions >/tmp/rh-pesquisa-${SLUG}.log 2>&1; then
-  echo "FAIL claude -p exited non-zero. See /tmp/rh-pesquisa-${SLUG}.log" >&2
+# A pesquisa lê páginas de qualquer um, e o texto delas pode tentar dar ordens ao Claude. Por isso o
+# subprocesso só recebe o que a pesquisa usa: sem comandos, sem ler nem gravar arquivo (quem grava é este
+# script) e, com dontAsk, tudo que não está liberado é recusado em vez de perguntado.
+FERRAMENTAS="Skill,ToolSearch,Agent,WebSearch,WebFetch"
+MCPS="mcp__perplexity,mcp__firecrawl__firecrawl_scrape,mcp__firecrawl__firecrawl_map"
+
+LOG=$(mktemp "${TMPDIR:-/tmp}/rh-pesquisa.XXXXXX")  # nome sorteado, só o dono lê
+RESPOSTA=$(mktemp "${TMPDIR:-/tmp}/rh-resposta.XXXXXX")
+trap 'rm -f "$RESPOSTA"' EXIT
+
+if ! claude -p "$PROMPT" --output-format text --permission-mode dontAsk \
+     --tools "$FERRAMENTAS" --allowedTools "$FERRAMENTAS,$MCPS" \
+     --disallowedTools "Bash,PowerShell,Read,Write,Edit,NotebookEdit" >"$RESPOSTA" 2>"$LOG"; then
+  cat "$RESPOSTA" >>"$LOG"
+  echo "FAIL claude -p exited non-zero. See $LOG" >&2
   exit 1
 fi
 
-if [[ ! -f "$OUTPUT" ]]; then
-  echo "FAIL /pesquisa não escreveu $OUTPUT. Log em /tmp/rh-pesquisa-${SLUG}.log" >&2
+# o caminho vai como argumento, nunca dentro do código
+if ! python3 -I -c '
+import json, sys
+texto = open(sys.argv[1], encoding="utf-8").read()
+dados = json.loads(texto[texto.index("{"):texto.rindex("}") + 1])
+open(sys.argv[2], "w", encoding="utf-8").write(json.dumps(dados, ensure_ascii=False, indent=2) + "\n")
+' "$RESPOSTA" "$OUTPUT" 2>/dev/null; then
+  cat "$RESPOSTA" >>"$LOG"
+  echo "FAIL /pesquisa não devolveu JSON válido. Veja $LOG" >&2
   exit 1
 fi
 
-if ! python3 -c "import json,sys; json.load(open('${OUTPUT}'))" 2>/dev/null; then
-  echo "FAIL output não é JSON válido. Veja $OUTPUT e /tmp/rh-pesquisa-${SLUG}.log" >&2
-  exit 1
-fi
-
+rm -f "$LOG"
 echo "OK $OUTPUT"
 exit 0
