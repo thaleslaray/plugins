@@ -458,7 +458,7 @@ Apenas itens classificados como `gap` no scorecard alimentam pesquisa externa. I
 
 ```bash
 GAPS=$(jq -r '.gaps[] | select(.status=="gap") | .name' .claude/rh-research/<slug>-<date>.scorecard.json | tr '\n' ',')
-cat > /tmp/rh-query-<slug>.txt <<EOF
+cat > .claude/rh-research/<slug>.query.txt <<EOF
 Pesquisa profunda sobre os seguintes gaps do scorecard de "{cargo}" no contexto "{contexto_operacional}", em 2025-2026:
 
 GAPS: $GAPS
@@ -474,7 +474,7 @@ EOF
 ```bash
 $CLAUDE_PLUGIN_ROOT/scripts/run-pesquisa.sh \
   --slug "<slug>" \
-  --query-file /tmp/rh-query-<slug>.txt \
+  --query-file .claude/rh-research/<slug>.query.txt \
   --output .claude/rh-research/<slug>-<date>.gaps.json
 ```
 

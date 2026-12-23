@@ -62,7 +62,7 @@ $ /rh:contratar copywriter-de-lancamento
 ## Filosofia
 
 - **Sofisticado por baixo, simples por cima** — pesquisa de mercado + scorecard estruturado por baixo, UX direto pro aluno por cima.
-- **Zero scripts externos** — tudo via tool calls do Claude Code. Funciona em qualquer SO onde o Claude Code roda.
+- **Scripts no próprio plugin:** a descoberta e a conferência usam scripts `python3`; a pesquisa em subprocesso usa `bash`.
 - **Não substitui `/agents` nativo — complementa.** Pra agente que você sabe exatamente como descrever, `/agents` direto. Pra agente que precisa nascer de pesquisa real, `/rh:contratar`.
 
 ## Licença

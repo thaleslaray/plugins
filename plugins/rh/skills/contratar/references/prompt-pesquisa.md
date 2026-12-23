@@ -6,7 +6,7 @@ Documento de referência lido pela SKILL.md no Stage 3 (pesquisa de mercado).
 
 ## 1. Query template — bilingue, 6 campos
 
-Após briefing validado (`stages.2.briefing.options_signature == "LITERAL_v1"` em `rh-state.json`), montar query e gravar em `/tmp/rh-query-{slug}.txt` antes de chamar `scripts/run-pesquisa.sh`.
+Após briefing validado (`stages.2.briefing.options_signature == "LITERAL_v1"` em `rh-state.json`), montar query e gravar em `.claude/rh-research/{slug}.query.txt` antes de chamar `scripts/run-pesquisa.sh`.
 
 ```
 Pesquisa profunda sobre o cargo "{cargo}" no contexto "{contexto_operacional}",

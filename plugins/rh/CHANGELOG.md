@@ -4,6 +4,13 @@ Formato [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), versionamen
 
 ## [Unreleased]
 
+## [0.4.2] - 2026-12-23
+
+### Security
+- **`run-pesquisa.sh` não pula mais as permissões.** O `claude -p` da pesquisa lê páginas da web e rodava com `--dangerously-skip-permissions`. Agora recebe só busca, leitura de páginas, skills e subagente; comandos, leitura e escrita de arquivo ficam fora. Quem grava o JSON é o wrapper. Liberados por MCP: `perplexity` e o `scrape`/`map` do `firecrawl`, com esses nomes; com outros nomes, a pesquisa usa só a busca do próprio Claude.
+- **Log e arquivo de consulta** saem de nomes previsíveis em `/tmp`.
+- **Caminho de saída** não vira mais código Python.
+
 ## [0.4.1] - 2026-05-19
 
 ### Added

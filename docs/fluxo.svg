@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 120" role="img" aria-label="Você adiciona o marketplace no Claude Code, instala o plugin que quiser e usa o comando ou as ferramentas dele">
+  <style>
+    .box{fill:#f6f8fa;stroke:#d0d7de}.acc{fill:#ddf4ff;stroke:#54aeff}.ok{fill:#dafbe1;stroke:#4ac26b}.t{fill:#1f2328;font:600 15px system-ui,sans-serif}.s{fill:#59636e;font:12px system-ui,sans-serif}.l{stroke:#8c959f;stroke-width:2;fill:none}
+    @media (prefers-color-scheme: dark){.box{fill:#161b22;stroke:#30363d}.acc{fill:#0c2d6b;stroke:#1f6feb}.ok{fill:#0f3d1e;stroke:#2ea043}.t{fill:#e6edf3}.s{fill:#9198a1}.l{stroke:#6e7681}}
+  </style>
+  <defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#8c959f"/></marker></defs>
+  <rect class="box" x="10" y="20" width="230" height="80" rx="12"/>
+  <text class="t" x="125" y="49" text-anchor="middle">Marketplace</text>
+  <text class="s" x="125" y="70" text-anchor="middle">thales-plugins</text>
+  <text class="s" x="125" y="87" text-anchor="middle">adicionado uma vez</text>
+  <path class="l" d="M240 60H322" marker-end="url(#a)"/>
+  <rect class="acc" x="325" y="20" width="230" height="80" rx="12"/>
+  <text class="t" x="440" y="49" text-anchor="middle">Plugin</text>
+  <text class="s" x="440" y="70" text-anchor="middle">pesquisa, rh,</text>
+  <text class="s" x="440" y="87" text-anchor="middle">clint ou hotmart</text>
+  <path class="l" d="M555 60H637" marker-end="url(#a)"/>
+  <rect class="ok" x="640" y="20" width="230" height="80" rx="12"/>
+  <text class="t" x="755" y="49" text-anchor="middle">No Claude Code</text>
+  <text class="s" x="755" y="70" text-anchor="middle">comandos, skills</text>
+  <text class="s" x="755" y="87" text-anchor="middle">e ferramentas novas</text>
+</svg>
